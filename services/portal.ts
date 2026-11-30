@@ -86,7 +86,18 @@ export function buildSnapshot(
       })),
     invoices: mine.map((inv) => {
       const b = invoiceBalance(inv, client, invoices, payments);
-      return { id: inv.id, number: inv.invoiceNumber, issueDate: inv.issueDate, dueDate: inv.dueDate, total: b.total, paid: b.paid, due: b.isPaid ? 0 : b.due, status: b.isPaid ? 'Paid' : inv.status };
+      const invPayments = payments
+        .filter((p) => p.invoiceId === inv.id)
+        .sort((a, c) => a.paymentDate.localeCompare(c.paymentDate))
+        .map((p) => ({ amount: p.amount, date: p.paymentDate, mode: p.paymentMethod }));
+      return {
+        id: inv.id, number: inv.invoiceNumber, issueDate: inv.issueDate, dueDate: inv.dueDate,
+        total: b.total, paid: b.paid, due: b.isPaid ? 0 : b.due, status: b.isPaid ? 'Paid' : inv.status,
+        gst: inv.isOfficial !== false && (inv.taxRate || 0) > 0,
+        taxRate: inv.taxRate || 0,
+        paidDate: inv.paidDate || (invPayments.length ? invPayments[invPayments.length - 1].date : undefined),
+        payments: invPayments,
+      };
     }),
     services: (client.agreedServices || []).map((s) => ({ name: s.name, cost: s.cost, billingType: s.billingType })),
     docs: proposals
