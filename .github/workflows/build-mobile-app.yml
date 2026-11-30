@@ -1,0 +1,66 @@
+name: Build Techinfigo App (Capacitor)
+
+# Builds the Techinfigo Android app (mobile-app/) as a debug APK and saves it,
+# with the build log, on the `mobile-app-build` branch — download it there.
+# Runs on the agency-app branch so the live CRM/website are never affected.
+on:
+  push:
+    branches: [agency-app]
+    paths: ['mobile-app/**', '.github/workflows/build-mobile-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Install app dependencies
+        working-directory: mobile-app
+        run: npm install --no-audit --no-fund
+
+      - name: Sync Capacitor
+        working-directory: mobile-app
+        run: npx cap sync android
+
+      - name: Build debug APK
+        id: build
+        working-directory: mobile-app/android
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
+        continue-on-error: true
+
+      - name: Save result to mobile-app-build branch
+        run: |
+          mkdir /tmp/out
+          cp /tmp/build.log /tmp/out/build.log
+          cp mobile-app/android/app/build/outputs/apk/debug/*.apk /tmp/out/ 2>/dev/null || true
+          echo "${{ steps.build.outcome }} ${{ github.sha }}" > /tmp/out/STATUS
+          # This branch only holds the APK: tell Vercel not to deploy it.
+          echo '{"git":{"deploymentEnabled":false}}' > /tmp/out/vercel.json
+          cd /tmp/out
+          git init -q -b mobile-app-build
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "App build ${{ github.sha }}: ${{ steps.build.outcome }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mobile-app-build
+
+      - name: Fail if the APK did not build
+        if: steps.build.outcome != 'success'
+        run: echo "Build failed — see build.log on the mobile-app-build branch." && exit 1

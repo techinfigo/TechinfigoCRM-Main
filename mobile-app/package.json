@@ -1,0 +1,13 @@
+{
+  "name": "techinfigo-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Techinfigo app — opens the client portal and (next) captures phone-call leads. Android.",
+  "devDependencies": {
+    "@capacitor/cli": "6.1.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.1.2",
+    "@capacitor/core": "6.1.2"
+  }
+}

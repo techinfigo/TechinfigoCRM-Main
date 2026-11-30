@@ -1,0 +1,13 @@
+{
+  "appId": "com.techinfigo.app",
+  "appName": "Techinfigo",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.techinfigo.com/portal",
+    "androidScheme": "https",
+    "allowNavigation": ["www.techinfigo.com", "techinfigo.com"]
+  },
+  "android": {
+    "backgroundColor": "#001d21"
+  }
+}

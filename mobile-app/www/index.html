@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Techinfigo</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #001d21; color: #faf6ed;
+    font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; text-align: center; padding: 24px;
+  }
+  .mark { font-weight: 900; font-size: 30px; letter-spacing: .02em; }
+  .mark b { color: #fcb632; }
+  .spin { width: 34px; height: 34px; border-radius: 50%;
+    border: 3px solid rgba(252,182,50,.25); border-top-color: #fcb632;
+    animation: s 0.9s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .msg { color: rgba(250,246,237,.7); font-size: 14px; font-weight: 500; max-width: 300px; }
+  a { color: #fcb632; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+  <div class="mark"><b>TECH</b>INFIGO</div>
+  <div class="spin"></div>
+  <div class="msg" id="msg">Connecting to your dashboard…</div>
+  <noscript><div class="msg">Please open <a href="https://www.techinfigo.com/portal">techinfigo.com/portal</a></div></noscript>
+  <script>
+    // Fallback only: if the app is opened offline or the remote portal didn't load,
+    // send the user to the live portal when a connection returns.
+    setTimeout(function () {
+      document.getElementById('msg').innerHTML =
+        'Taking longer than usual. <a href="https://www.techinfigo.com/portal">Open your dashboard</a>';
+    }, 6000);
+  </script>
+</body>
+</html>
