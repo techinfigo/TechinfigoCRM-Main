@@ -6,13 +6,13 @@ public class MainActivity extends BridgeActivity {
     private boolean wasStopped = false;
 
     @Override
-    protected void onStop() {
+    public void onStop() {
         super.onStop();
         wasStopped = true;
     }
 
     @Override
-    protected void onStart() {
+    public void onStart() {
         super.onStart();
         // When the app returns from the background, reload the portal so the
         // client always sees the latest leads and the newest version of the
