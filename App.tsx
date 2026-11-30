@@ -583,6 +583,17 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             const updatedLeads = portalData.current.leads.map((l) => {
               let next = l;
               for (const a of leadActs.filter((x) => !x.leadNew && x.leadId === l.id && x.clientId === l.clientId)) {
+                // Client edited the lead's details in the portal.
+                if (a.leadEdit) {
+                  next = {
+                    ...next,
+                    ...(typeof a.leadName === "string" ? { name: a.leadName } : {}),
+                    ...(typeof a.leadPhone === "string" ? { phone: a.leadPhone || undefined } : {}),
+                    ...(typeof a.leadCompany === "string" ? { companyName: a.leadCompany || undefined } : {}),
+                    ...(typeof a.leadNote === "string" ? { notes: a.leadNote } : {}),
+                  };
+                  continue;
+                }
                 const validStages = ["New Lead", "Contacted", "Proposal Sent", "Negotiation", "Closed Won", "Closed Lost"];
                 const st = a.leadStatus && validStages.includes(a.leadStatus) ? a.leadStatus : next.status;
                 next = { ...next, status: st as typeof next.status, ...(a.leadNote ? { notes: a.leadNote } : {}), lastContactedDate: new Date().toISOString() };
