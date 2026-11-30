@@ -25,6 +25,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: ''   # skip the action's default (obsolete 'tools') package; we install what we need below
 
       - name: Install Android SDK packages
         run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
