@@ -583,6 +583,12 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             const updatedLeads = portalData.current.leads.map((l) => {
               let next = l;
               for (const a of leadActs.filter((x) => !x.leadNew && x.leadId === l.id && x.clientId === l.clientId)) {
+                // Client set the lead's priority (Hot/Warm/Cold) in the portal.
+                if (typeof a.leadPriority === "string") {
+                  const pr = a.leadPriority === "Hot" || a.leadPriority === "Warm" || a.leadPriority === "Cold" ? a.leadPriority : undefined;
+                  next = { ...next, priority: pr };
+                  continue;
+                }
                 // Client edited the lead's details in the portal.
                 if (a.leadEdit) {
                   next = {

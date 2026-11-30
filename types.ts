@@ -106,6 +106,7 @@ export interface Lead {
     lastContactedDate?: string; // ISO
     nextFollowUpDateTime?: string; // ISO
     tags?: string[];
+    priority?: 'Hot' | 'Warm' | 'Cold'; // lead temperature, set from the client portal
     hasDigitalPresence?: boolean;
     onboardingInterest?: OnboardingInterestLevel;
     preferredOnboardingDate?: string; // ISO
