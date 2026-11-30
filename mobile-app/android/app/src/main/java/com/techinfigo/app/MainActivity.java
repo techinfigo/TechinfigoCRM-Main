@@ -1,7 +1,9 @@
 package com.techinfigo.app;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 
@@ -14,12 +16,57 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends BridgeActivity {
+    private static final String PORTAL_URL = "https://www.techinfigo.com/portal";
     private boolean wasStopped = false;
+    private String pendingCallNumber = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestCallPermissions();
+        if (getIntent() != null) pendingCallNumber = getIntent().getStringExtra("newcall_number");
+    }
+
+    @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.hasExtra("newcall_number")) {
+            pendingCallNumber = intent.getStringExtra("newcall_number");
+        }
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        // Reload for freshness only when NOT handling a tapped call notification.
+        if (pendingCallNumber == null && wasStopped && getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().reload();
+        }
+        wasStopped = false;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (pendingCallNumber != null) loadNewCall();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        wasStopped = true;
+    }
+
+    // Open the portal's Add-Lead form pre-filled with the caller's number.
+    private void loadNewCall() {
+        final String num = pendingCallNumber;
+        pendingCallNumber = null;
+        if (num == null || getBridge() == null || getBridge().getWebView() == null) return;
+        final String url = PORTAL_URL + "?newcall=" + Uri.encode(num);
+        getBridge().getWebView().post(new Runnable() {
+            @Override public void run() { getBridge().getWebView().loadUrl(url); }
+        });
     }
 
     // Ask for the permissions call-capture needs: phone state, call log, contacts, notifications.
@@ -40,23 +87,5 @@ public class MainActivity extends BridgeActivity {
         if (!need.isEmpty()) {
             ActivityCompat.requestPermissions(this, need.toArray(new String[0]), 101);
         }
-    }
-
-    @Override
-    public void onStop() {
-        super.onStop();
-        wasStopped = true;
-    }
-
-    @Override
-    public void onStart() {
-        super.onStart();
-        // When the app returns from the background, reload the portal so the
-        // client always sees the latest leads and the newest version of the
-        // page (the portal is a live web page, not a frozen screen).
-        if (wasStopped && getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().reload();
-        }
-        wasStopped = false;
     }
 }
