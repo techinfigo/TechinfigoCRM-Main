@@ -573,6 +573,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                 name: a.leadName || "Lead",
                 email: "",
                 phone: a.leadPhone || undefined,
+                address: a.leadAddress || undefined,
                 clientId: a.clientId,
                 source: "Client portal",
                 status: "New Lead" as const,
@@ -596,6 +597,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                     ...(typeof a.leadName === "string" ? { name: a.leadName } : {}),
                     ...(typeof a.leadPhone === "string" ? { phone: a.leadPhone || undefined } : {}),
                     ...(typeof a.leadCompany === "string" ? { companyName: a.leadCompany || undefined } : {}),
+                    ...(typeof a.leadAddress === "string" ? { address: a.leadAddress || undefined } : {}),
                     ...(typeof a.leadNote === "string" ? { notes: a.leadNote } : {}),
                   };
                   continue;

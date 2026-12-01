@@ -77,6 +77,7 @@ export interface Lead {
     clientId?: string; // which client this lead belongs to (for the client portal); empty = agency's own lead
     leadType?: LeadType; // 'D2C' shows e-commerce fields; 'General' shows service-business fields
     phone?: string;
+    address?: string; // area / city / address of the lead (also shown in the client portal)
     companyName?: string;
     source?: string;
     status: LeadStatus;

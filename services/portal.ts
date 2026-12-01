@@ -42,7 +42,7 @@ export const setPortalTeam = (clientId: string, members: { name: string; phone: 
 
 export const syncPortal = (clientId: string, snapshot: unknown) => call<{ ok: true }>({ action: 'sync', clientId, snapshot });
 
-export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string };
+export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadAddress?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string };
 export const pullPortalActions = () => call<{ actions: PortalAction[] }>({ action: 'pull' }).then((r) => r.actions || []);
 export const ackPortalActions = (ids: string[]) => call<{ ok: true }>({ action: 'ack', ids });
 
@@ -112,6 +112,7 @@ export function buildSnapshot(
         company: l.companyName || '',
         phone: l.phone || '',
         email: l.email || '',
+        address: l.address || '',
         source: l.source || '',
         status: (l.status === 'Audit in Progress' ? 'Contacted' : l.status) as 'New Lead' | 'Contacted' | 'Proposal Sent' | 'Negotiation' | 'Closed Won' | 'Closed Lost',
         note: l.notes || '',
