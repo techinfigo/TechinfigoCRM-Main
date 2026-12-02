@@ -2307,14 +2307,17 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             onAddLead={() => openModal("LEAD_FORM")}
             onEditLead={(l) => openModal("LEAD_FORM", { lead: l })}
             onDeleteLead={(id) => {
+              const removed = leads.find((l) => l.id === id);
               setLeads(
                 leads.filter((l) => l.id !== id),
                 {
                   type: "delete",
-                  payload: leads.find((l) => l.id === id)!,
+                  payload: removed!,
                   description: "Deleted lead",
                 },
               );
+              // Push the client's portal right away so the deleted lead disappears there too.
+              if (removed?.clientId) window.setTimeout(() => portalSyncNow(removed.clientId!), 400);
             }}
             onUpdateStatus={(id, status) => {
               const lead = leads.find((l) => l.id === id);
