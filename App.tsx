@@ -537,7 +537,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
     }, 4000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clients, clientPlans, invoices, payments, proposals]);
+  }, [clients, clientPlans, invoices, payments, proposals, leads]);
 
   /** Approvals and change requests clients made in their portal → the calendar. */
   useEffect(() => {
