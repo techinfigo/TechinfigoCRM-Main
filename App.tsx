@@ -152,7 +152,7 @@ import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSy
 import { useWebsiteEnquiries, isAutoAddEnquiry, toLead as enquiryToLead } from "./components/leads/WebsiteEnquiriesPanel";
 import { answersToCredentials, listCredRequests, removeCredRequest } from "./services/credRequests";
 import { bestProposalFor, mergeAgreedServices, proposalToAgreedServices } from "./services/proposalToServices";
-import { ackPortalActions, buildSnapshot, pullPortalActions, syncPortal } from "./services/portal";
+import { ackPortalActions, buildSnapshot, deletePortalLeads, pullPortalActions, syncPortal } from "./services/portal";
 import { IntegrationsHub } from "./components/views/IntegrationsHub";
 
 interface AppProps {
@@ -2316,8 +2316,12 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                   description: "Deleted lead",
                 },
               );
-              // Push the client's portal right away so the deleted lead disappears there too.
-              if (removed?.clientId) window.setTimeout(() => portalSyncNow(removed.clientId!), 400);
+              // Tombstone it on the client's portal so it drops now and never returns,
+              // then push a fresh snapshot.
+              if (removed?.clientId) {
+                deletePortalLeads(removed.clientId, [removed.id]).catch(() => {});
+                window.setTimeout(() => portalSyncNow(removed.clientId!), 400);
+              }
             }}
             onUpdateStatus={(id, status) => {
               const lead = leads.find((l) => l.id === id);
