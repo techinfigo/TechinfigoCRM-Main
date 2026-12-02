@@ -1,29 +1,18 @@
 package com.techinfigo.app;
 
 import android.app.Notification;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
-
 /**
  * Reads WhatsApp message notifications and, when the message carries a known
- * "where the lead came from" marker (e.g. the pre-filled text from a Google
- * Business WhatsApp link), posts it straight into this client's CRM, tagged
- * with the right source. No typing, no tap. Needs Notification access (granted
- * once by the user in Settings).
- *
- * The client's lead-webhook token is stored by MainActivity (LeadBridge) when
- * the portal loads, so this service can post even while the app is in the
- * background.
+ * "where the lead came from" marker (the pre-filled text from a Google / social
+ * / website WhatsApp link), posts it straight into this client's CRM, tagged
+ * with the right source — no typing, no tap, even when the app is in the
+ * background. Needs Notification access (granted once by the user in Settings).
  */
 public class WaLeadListener extends NotificationListenerService {
-    private static final String BASE = "https://www.techinfigo.com";
     private static String lastSig = "";
     private static long lastTime = 0;
 
@@ -37,7 +26,7 @@ public class WaLeadListener extends NotificationListenerService {
 
             Notification n = sbn.getNotification();
             if (n == null) return;
-            // Skip the grouped "N messages from M chats" summary; the per-chat ones still arrive.
+            // Skip the grouped "N messages from M chats" summary; per-chat ones still arrive.
             if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
 
             Bundle ex = n.extras;
@@ -49,8 +38,8 @@ public class WaLeadListener extends NotificationListenerService {
             String text = textCs.toString().trim();
             if (title.isEmpty() || text.isEmpty()) return;
 
-            final String source = detectSource(text);
-            if (source == null) return; // not a tagged lead — ignore normal chats
+            String source = detectSource(text);
+            if (source == null) return; // ordinary chat — ignore
 
             // De-duplicate: WhatsApp re-posts the same notification several times.
             String sig = title + "|" + text;
@@ -59,19 +48,12 @@ public class WaLeadListener extends NotificationListenerService {
             lastSig = sig;
             lastTime = now;
 
-            SharedPreferences sp = getSharedPreferences("tig", MODE_PRIVATE);
-            final String token = sp.getString("webhookToken", "");
-            if (token == null || token.isEmpty()) return; // portal not opened yet
-
             // New/unsaved number shows the number as the title; a saved contact shows the name.
             String digits = title.replaceAll("[^0-9]", "");
-            final String phone = digits.length() >= 8 ? digits : "";
-            final String name = digits.length() >= 8 ? "" : title;
-            final String msg = text;
+            String phone = digits.length() >= 8 ? digits : "";
+            String name = digits.length() >= 8 ? "" : title;
 
-            new Thread(new Runnable() {
-                @Override public void run() { post(token, name, phone, source, msg); }
-            }).start();
+            LeadApi.postLead(this, name, phone, source, text);
         } catch (Throwable t) {
             // never crash on a notification
         }
@@ -80,47 +62,16 @@ public class WaLeadListener extends NotificationListenerService {
     /** Which source a message belongs to, by the marker text. null = ordinary chat. */
     private String detectSource(String text) {
         String t = text.toLowerCase();
-        if (t.contains("google se mila") || t.contains("google pe mila")
-                || t.contains("google se aaya") || t.contains("found you on google")
-                || t.contains("via google")) {
-            return "Google";
-        }
-        // Future: Instagram / Facebook / other markers can be added here.
+        if (has(t, "google se mila", "google pe mila", "google se aaya", "found you on google", "via google")) return "Google";
+        if (has(t, "instagram se", "insta se", "insta pe", "instagram pe", "found you on instagram", "via instagram")) return "Instagram";
+        if (has(t, "facebook se", "fb se", "fb pe", "found you on facebook", "via facebook")) return "Facebook";
+        if (has(t, "website se", "aapki website", "your website", "from your website", "via website")) return "Website";
+        if (has(t, "ad pe dekha", "ad dekha", "aapka ad", "saw your ad", "your ad")) return "Ad";
         return null;
     }
 
-    private void post(String token, String name, String phone, String source, String message) {
-        HttpURLConnection c = null;
-        try {
-            URL url = new URL(BASE + "/api/hooks/in/" + token);
-            c = (HttpURLConnection) url.openConnection();
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(15000);
-            c.setRequestMethod("POST");
-            c.setDoOutput(true);
-            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-            StringBuilder b = new StringBuilder();
-            b.append("source=").append(enc(source));
-            if (!name.isEmpty()) b.append("&name=").append(enc(name));
-            if (!phone.isEmpty()) b.append("&phone=").append(enc(phone));
-            b.append("&message=").append(enc(message));
-            byte[] body = b.toString().getBytes("UTF-8");
-            OutputStream os = c.getOutputStream();
-            os.write(body);
-            os.close();
-            c.getResponseCode();
-        } catch (Throwable t) {
-            // ignore network errors; next lead will try again
-        } finally {
-            if (c != null) c.disconnect();
-        }
-    }
-
-    private static String enc(String s) {
-        try {
-            return URLEncoder.encode(s == null ? "" : s, "UTF-8");
-        } catch (Exception e) {
-            return "";
-        }
+    private boolean has(String t, String... markers) {
+        for (String m : markers) if (t.contains(m)) return true;
+        return false;
     }
 }

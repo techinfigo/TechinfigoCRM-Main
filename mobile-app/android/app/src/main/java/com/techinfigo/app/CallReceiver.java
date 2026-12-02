@@ -73,6 +73,14 @@ public class CallReceiver extends BroadcastReceiver {
         // Skip numbers already saved in the phone's contacts.
         if (isInContacts(ctx, number)) return;
 
+        // A missed call from an unknown number is a lead you'd otherwise lose —
+        // capture it automatically (LeadApi fires its own "new lead" alert).
+        if (type == CallLog.Calls.MISSED_TYPE) {
+            LeadApi.postLead(ctx, "", number, "Missed Call", "");
+            return;
+        }
+
+        // Answered/outgoing call: let the user decide — prompt to save.
         showLeadNotification(ctx, number, type);
     }
 
