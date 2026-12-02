@@ -1,20 +1,21 @@
 package com.techinfigo.app;
 
 import android.app.Notification;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
 /**
- * Reads WhatsApp message notifications and, when the message carries a known
- * "where the lead came from" marker (the pre-filled text from a Google / social
- * / website WhatsApp link), posts it straight into this client's CRM, tagged
- * with the right source — no typing, no tap, even when the app is in the
- * background. Needs Notification access (granted once by the user in Settings).
+ * Captures WhatsApp enquiries automatically. Every first message from an
+ * UNKNOWN number (not a saved contact) becomes a lead — tagged with its exact
+ * source when the message carries a marker (Google / Instagram / Facebook /
+ * Website / Ad), otherwise tagged "WhatsApp". Saved contacts are ignored so
+ * personal chats never become leads. De-duplicated per sender for 24h so one
+ * conversation makes one lead. Works in the background; needs Notification
+ * access (granted once by the user in Settings).
  */
 public class WaLeadListener extends NotificationListenerService {
-    private static String lastSig = "";
-    private static long lastTime = 0;
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
@@ -38,28 +39,42 @@ public class WaLeadListener extends NotificationListenerService {
             String text = textCs.toString().trim();
             if (title.isEmpty() || text.isEmpty()) return;
 
-            String source = detectSource(text);
-            if (source == null) return; // ordinary chat — ignore
+            // Ignore WhatsApp's own system / call / counter notifications.
+            String tl = title.toLowerCase();
+            if (tl.equals("whatsapp") || tl.contains("missed call") || tl.contains("incoming call")
+                    || tl.contains("ongoing call") || tl.contains("video call") || tl.contains("voice call")) return;
+            if (text.matches("(?i)\\d+ new messages?")) return;
 
-            // De-duplicate: WhatsApp re-posts the same notification several times.
-            String sig = title + "|" + text;
-            long now = System.currentTimeMillis();
-            if (sig.equals(lastSig) && (now - lastTime) < 10 * 60 * 1000) return;
-            lastSig = sig;
-            lastTime = now;
-
-            // New/unsaved number shows the number as the title; a saved contact shows the name.
+            // Who sent it: an unsaved number shows as digits; a non-contact pushname shows as "~Name".
             String digits = title.replaceAll("[^0-9]", "");
-            String phone = digits.length() >= 8 ? digits : "";
-            String name = digits.length() >= 8 ? "" : title;
+            boolean unknownNumber = digits.length() >= 8;
+            boolean tilde = title.startsWith("~");
+            boolean unknown = unknownNumber || tilde;
 
+            // Source: a known marker wins; otherwise an unknown sender is a plain WhatsApp lead.
+            String source = detectSource(text);
+            if (source == null) {
+                if (!unknown) return;   // saved contact, no marker — not a lead
+                source = "WhatsApp";
+            }
+
+            String id = unknownNumber ? digits : title;
+            // De-duplicate per sender for 24h (survives app restarts).
+            SharedPreferences seen = getSharedPreferences("tigseen", MODE_PRIVATE);
+            long now = System.currentTimeMillis();
+            long last = seen.getLong(id, 0);
+            if (last > 0 && now - last < 24L * 60 * 60 * 1000) return;
+            seen.edit().putLong(id, now).apply();
+
+            String phone = unknownNumber ? digits : "";
+            String name = unknownNumber ? "" : (tilde ? title.substring(1).trim() : title);
             LeadApi.postLead(this, name, phone, source, text);
         } catch (Throwable t) {
             // never crash on a notification
         }
     }
 
-    /** Which source a message belongs to, by the marker text. null = ordinary chat. */
+    /** Which source a message belongs to, by the marker text. null = no marker. */
     private String detectSource(String text) {
         String t = text.toLowerCase();
         if (has(t, "google se mila", "google pe mila", "google se aaya", "found you on google", "via google")) return "Google";
