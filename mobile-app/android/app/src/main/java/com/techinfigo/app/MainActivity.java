@@ -1,11 +1,15 @@
 package com.techinfigo.app;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -24,7 +28,43 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestCallPermissions();
+        // Let the portal web page hand us this client's lead-webhook token.
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().addJavascriptInterface(new LeadBridge(), "AndroidLead");
+        }
         if (getIntent() != null) pendingCallNumber = getIntent().getStringExtra("newcall_number");
+    }
+
+    /** Bridge the portal uses to store the lead-webhook token and open settings. */
+    public class LeadBridge {
+        @JavascriptInterface
+        public void setToken(String token) {
+            if (token == null || token.trim().isEmpty()) return;
+            getSharedPreferences("tig", Context.MODE_PRIVATE)
+                .edit().putString("webhookToken", token.trim()).apply();
+        }
+
+        @JavascriptInterface
+        public void openNotificationAccess() {
+            try {
+                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            } catch (Throwable t) { /* ignore */ }
+        }
+
+        @JavascriptInterface
+        public boolean captureEnabled() {
+            return isNotifAccessGranted();
+        }
+    }
+
+    /** Is "Notification access" granted to our listener? */
+    private boolean isNotifAccessGranted() {
+        try {
+            String flat = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return flat != null && flat.contains(getPackageName());
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     @Override
@@ -50,6 +90,18 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         if (pendingCallNumber != null) loadNewCall();
+        maybePromptNotificationAccess();
+    }
+
+    // Ask once to turn on Notification access (needed to auto-capture WhatsApp leads).
+    private void maybePromptNotificationAccess() {
+        try {
+            SharedPreferences sp = getSharedPreferences("tig", Context.MODE_PRIVATE);
+            if (isNotifAccessGranted()) return;
+            if (sp.getBoolean("notifAsked", false)) return; // only nudge once
+            sp.edit().putBoolean("notifAsked", true).apply();
+            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        } catch (Throwable t) { /* ignore */ }
     }
 
     @Override

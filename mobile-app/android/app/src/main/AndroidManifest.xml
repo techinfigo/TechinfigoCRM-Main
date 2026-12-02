@@ -42,6 +42,17 @@
                 <action android:name="android.intent.action.PHONE_STATE" />
             </intent-filter>
         </receiver>
+
+        <!-- Reads WhatsApp message notifications to auto-capture tagged leads (e.g. Google). -->
+        <service
+            android:name=".WaLeadListener"
+            android:label="Techinfigo lead capture"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
     <!-- Permissions -->
