@@ -21,8 +21,11 @@ const ChartPieIcon = () => <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
 export const AdminFinanceView: React.FC<AdminFinanceViewProps> = ({ invoices, clients, expenses, appSettings, onNavigateToMainView, onProcessRecurringInvoices, hasPermission }) => {
   const [viewCurrency, setViewCurrency] = useState<string>(appSettings.defaultCurrency || 'INR');
 
+  // Internal / own-company clients carry no real billing — keep them out of the money totals.
+  const internalClientIds = new Set(clients.filter(c => c.isInternal).map(c => c.id));
+
   // Filter logic
-  const filteredInvoices = invoices.filter(inv => (inv.currency || appSettings.defaultCurrency || 'INR') === viewCurrency);
+  const filteredInvoices = invoices.filter(inv => (inv.currency || appSettings.defaultCurrency || 'INR') === viewCurrency && !internalClientIds.has(inv.clientId));
   const filteredExpenses = expenses.filter(exp => (exp.currency || appSettings.defaultCurrency || 'INR') === viewCurrency);
 
   const totalInvoiced = filteredInvoices.reduce((sum, inv) => sum + calculateInvoiceGrandTotal(inv), 0);

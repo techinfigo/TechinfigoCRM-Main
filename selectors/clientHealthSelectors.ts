@@ -52,7 +52,8 @@ const getLastActivityTimestamp = (client: Client, invoices: Invoice[], projects:
 export function computeClientHealth(client: Client, invoices: Invoice[], projects: Project[]): ClientHealthStatus {
     const now = new Date();
 
-    const hasOverdueInvoice = invoices.some(i => i.clientId === client.id && isInvoiceOverdue(i, now));
+    // Internal / own-company clients are never flagged for unpaid invoices.
+    const hasOverdueInvoice = !client.isInternal && invoices.some(i => i.clientId === client.id && isInvoiceOverdue(i, now));
     const hasOffTrackProject = projects.some(p => p.clientId === client.id && p.health === 'Off Track');
 
     // A settled client who is simply quiet is not "at risk": only real problems count.

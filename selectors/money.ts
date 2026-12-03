@@ -248,6 +248,7 @@ export function moneySummary(clients: Client[], invoices: Invoice[], payments: P
   let outstanding = 0;
   const monthly: Record<string, number> = {};
   clients.forEach((c) => {
+    if (c.isInternal) return; // own company / non-paying: no money counted
     const acc = clientAccount(c, invoices, payments);
     acc.invoices.forEach((b) => (outstanding += convertToINR(b.due, b.invoice.currency)));
     acc.pieces.forEach((p) => {
