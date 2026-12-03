@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { MonitorSmartphone, KeyRound, MessageCircle, Loader2, Power, ExternalLink, RefreshCw, GitBranch, Users, Plus, Trash2 } from 'lucide-react';
+import { MonitorSmartphone, KeyRound, MessageCircle, Loader2, Power, ExternalLink, RefreshCw, GitBranch, Users, Plus, Trash2, LayoutGrid } from 'lucide-react';
 import type { Client, ClientPlanItem } from '../../types';
-import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES } from '../../services/portal';
+import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures } from '../../services/portal';
 
 /**
  * Give a client their own dashboard: phone number + a starter password.
@@ -17,6 +17,8 @@ export const ClientPortalTab: React.FC<{
   const [phone, setPhone] = useState(client.portal?.phone || (client.phone || '').replace(/\D/g, '').slice(-10));
   const [password, setPassword] = useState('');
   const [bizType, setBizType] = useState(client.portal?.businessType || 'general');
+  const [features, setFeatures] = useState<string[]>(client.portal?.features?.length ? client.portal.features : ['leads']);
+  const [featBusy, setFeatBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareText, setShareText] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export const ClientPortalTab: React.FC<{
     const pass = withPassword ? password || makePassword(client) : '';
     try {
       const r = await setupPortal(client.id, phone, pass, enabled, bizType);
-      onUpdateClient({ ...client, portal: { enabled: r.portal.enabled, phone: r.portal.phone, since: client.portal?.since || new Date().toISOString(), businessType: bizType } });
+      onUpdateClient({ ...client, portal: { enabled: r.portal.enabled, phone: r.portal.phone, since: client.portal?.since || new Date().toISOString(), businessType: bizType, features: client.portal?.features, team: client.portal?.team } });
       if (enabled) onSyncNow();
       if (pass) {
         setPassword(pass);
@@ -70,6 +72,27 @@ export const ClientPortalTab: React.FC<{
     }
     setBusy(false);
   };
+
+  const toggleFeature = (id: string) => {
+    if (id === 'leads') return; // Leads is always unlocked
+    setFeatures((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
+  };
+
+  const saveFeatures = async () => {
+    setFeatBusy(true);
+    setError(null);
+    try {
+      const list = Array.from(new Set(['leads', ...features]));
+      await setPortalFeatures(client.id, list);
+      onUpdateClient({ ...client, portal: { ...(client.portal || { enabled: on, phone }), features: list } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save features.');
+    } finally {
+      setFeatBusy(false);
+    }
+  };
+
+  const featuresDirty = JSON.stringify([...features].sort()) !== JSON.stringify([...(client.portal?.features?.length ? client.portal.features : ['leads'])].sort());
 
   const waiting = plans.filter((p) => p.changeRequested).length;
   const input = 'w-full h-10 px-3 rounded-lg border border-border-base dark:border-slate-600 bg-white dark:bg-slate-800 text-sm';
@@ -125,6 +148,34 @@ export const ClientPortalTab: React.FC<{
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-border-base dark:border-slate-700 p-4">
+        <div className="flex items-start gap-3">
+          <LayoutGrid className="w-5 h-5 shrink-0 text-text-muted mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-text-heading dark:text-white text-sm">Features unlocked for this client</p>
+            <p className="text-sm text-text-muted">Tick what the client can see in their portal. Locked ones show a “Coming soon” padlock. Leads is always on.</p>
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {PORTAL_FEATURE_OPTIONS.map((f) => {
+                const checked = f.id === 'leads' || features.includes(f.id);
+                const locked = f.id === 'leads';
+                return (
+                  <label key={f.id} className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-medium ${checked ? 'border-secondary-accent/40 bg-secondary-accent/5' : 'border-border-base dark:border-slate-700'} ${locked ? 'opacity-70 cursor-default' : 'cursor-pointer'}`}>
+                    <input type="checkbox" checked={checked} disabled={locked} onChange={() => toggleFeature(f.id)} className="h-4 w-4 accent-secondary-accent" />
+                    <span className="text-text-heading dark:text-slate-200">{f.label}</span>
+                    {locked && <span className="ml-auto text-[10px] font-bold uppercase tracking-wide text-text-muted">Always on</span>}
+                  </label>
+                );
+              })}
+            </div>
+            {featuresDirty && (
+              <button type="button" disabled={featBusy} onClick={saveFeatures} className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold disabled:opacity-50">
+                {featBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Save features
+              </button>
+            )}
           </div>
         </div>
       </div>

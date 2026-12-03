@@ -45,6 +45,17 @@ export const syncPortal = (clientId: string, snapshot: unknown) => call<{ ok: tr
 /** Tell the portal a lead was deleted in the CRM, so it drops it and never brings it back. */
 export const deletePortalLeads = (clientId: string, leadIds: string[]) => call<{ ok: true }>({ action: 'deleteLead', clientId, leadIds });
 
+/** Which portal tabs are unlocked for this client. Leads is always on. */
+export const PORTAL_FEATURE_OPTIONS: { id: string; label: string }[] = [
+  { id: 'leads', label: 'Leads' },
+  { id: 'home', label: 'Dashboard (Home)' },
+  { id: 'calendar', label: 'Content Calendar' },
+  { id: 'payments', label: 'Finances' },
+  { id: 'docs', label: 'Documents' },
+  { id: 'apps', label: 'Connect / Integrations' },
+];
+export const setPortalFeatures = (clientId: string, features: string[]) => call<{ ok: true }>({ action: 'features', clientId, features });
+
 export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadAddress?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string };
 export const pullPortalActions = () => call<{ actions: PortalAction[] }>({ action: 'pull' }).then((r) => r.actions || []);
 export const ackPortalActions = (ids: string[]) => call<{ ok: true }>({ action: 'ack', ids });
