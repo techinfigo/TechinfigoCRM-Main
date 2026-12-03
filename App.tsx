@@ -632,10 +632,16 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             setLeads([...(newLeads as typeof updatedLeads), ...updatedLeads], { type: "batch", payload: null, description: "Client lead changes from portal" });
           }
           await ackPortalActions(actions.map((a) => a.id));
-          const ok = actions.filter((a) => a.action === "approve").length;
-          const ch = actions.length - ok;
-          const who = [...new Set(actions.map((a) => names.get(a.clientId) || "A client"))].join(", ");
-          addToast({ title: ok && !ch ? "✅ Client approved" : "✏️ Client feedback", description: `${who}: ${ok ? `${ok} approved` : ""}${ok && ch ? ", " : ""}${ch ? `${ch} change request${ch > 1 ? "s" : ""}` : ""}. See the Calendar.` });
+          // Only CONTENT-calendar approvals/change-requests trigger this toast.
+          // Lead actions (logging a call, changing a stage, adding a lead) carry a
+          // leadId and must never be mislabelled as a content "approval".
+          const planActions = actions.filter((a) => !a.leadId);
+          if (planActions.length > 0) {
+            const ok = planActions.filter((a) => a.action === "approve").length;
+            const ch = planActions.length - ok;
+            const who = [...new Set(planActions.map((a) => names.get(a.clientId) || "A client"))].join(", ");
+            addToast({ title: ok && !ch ? "✅ Client approved" : "✏️ Client feedback", description: `${who}: ${ok ? `${ok} approved` : ""}${ok && ch ? ", " : ""}${ch ? `${ch} change request${ch > 1 ? "s" : ""}` : ""}. See the Calendar.` });
+          }
         }
       } catch {
         // offline or signed out: try again later
