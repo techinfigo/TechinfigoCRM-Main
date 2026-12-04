@@ -262,6 +262,18 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
               Own brand · not billed
             </button>
           )}
+          {!client.isInternal && onUpdateClient && (
+            <button
+              type="button"
+              title="Mark as your own brand (e.g. Techinfigo): tracked here but never billed and not counted in revenue or client numbers."
+              onClick={() => {
+                if (window.confirm(`Mark "${client.companyName || client.name}" as your own brand?\n\nIt will be tracked here but never billed, and left out of revenue and client counts. You can turn this off anytime.`)) onUpdateClient({ ...client, isInternal: true });
+              }}
+              className="px-2.5 py-1 rounded-full text-xs font-bold border border-amber-300 text-amber-700 dark:border-amber-400/40 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-400/10 whitespace-nowrap"
+            >
+              Mark as own brand
+            </button>
+          )}
           <Button
               variant="outline"
               size="sm"
