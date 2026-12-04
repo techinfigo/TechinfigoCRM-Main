@@ -114,6 +114,8 @@ const initialFormData: ClientFormData = {
 
 export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSave, client, onSetDirty, customFields }) => {
   const [formData, setFormData] = useState<ClientFormData>(initialFormData);
+  // Own-brand clients (e.g. Techinfigo) are never billed, so hide billing/pricing.
+  const isInternalClient = !!client?.isInternal;
   const [errors, setErrors] = useState<Partial<Record<keyof ClientFormData, string>>>({});
   const [showErrorSummary, setShowErrorSummary] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -378,6 +380,14 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
         </div>
         <TextArea label={t('clients.form.notes')} id="clientNotes" name="clientNotes" value={formData.clientNotes || ''} onChange={handleChange} rows={2} placeholder="General notes: preferences, history, how you met, etc."/>
 
+        {isInternalClient ? (
+          <div className="pt-2 border-t border-border-base dark:border-slate-700 mt-3">
+            <div className="px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-300">
+              This is your <strong>own brand</strong> — billing, payments and pricing are hidden because it is never billed or counted in revenue.
+            </div>
+          </div>
+        ) : (
+        <>
         <div className="pt-2 border-t border-border-base dark:border-slate-700">
           <h4 className="text-sm font-semibold text-text-base dark:text-text-base mb-3 mt-3">Billing Preferences</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -512,6 +522,8 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
             </div>
           )}
         </div>
+        </>
+        )}
 
         <DynamicFormFields
             module="Clients"
