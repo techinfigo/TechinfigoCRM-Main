@@ -310,7 +310,7 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
         {/* The tab row scrolls sideways on its own (phones), so the page below never shifts. */}
         <div className="flex justify-between items-center px-4 py-2 bg-slate-50 dark:bg-slate-900 border-b border-border-base dark:border-border-muted sticky top-0 z-10 min-w-0 overflow-x-auto">
           <div className="flex border-b border-transparent -mb-[1px]">
-            {(client.isInternal ? TABS.filter((t) => t !== 'Invoices' && t !== 'Payments' && t !== 'Opportunities' && t !== 'Portal') : TABS).map((tab) => (
+            {(client.isInternal ? TABS.filter((t) => t !== 'Invoices' && t !== 'Payments' && t !== 'Opportunities') : TABS).map((tab) => (
               <button
                 key={tab}
                 className={`px-3 py-3 text-xs sm:text-sm font-medium whitespace-nowrap border-b-2 transition-colors
