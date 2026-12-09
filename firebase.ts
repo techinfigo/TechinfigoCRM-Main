@@ -21,4 +21,11 @@ export const isFirebaseConfigured = Boolean(
 
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+
+// Which Firestore database to use. Normally the project's "(default)" database
+// (live data). For SAFE testing, a preview build can set FIRESTORE_DB to a
+// restored test copy (e.g. "fisrt") so Phase 2 can be proven against test data
+// without ever touching live. Empty / unset => the default (live) database.
+const firestoreDb = (process.env.FIRESTORE_DB || '').trim();
+export const firestoreDbName = firestoreDb || '(default)';
+export const db = firestoreDb ? getFirestore(app, firestoreDb) : getFirestore(app);

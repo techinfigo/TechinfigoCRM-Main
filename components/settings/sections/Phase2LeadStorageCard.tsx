@@ -9,6 +9,7 @@ import {
   leadMirrorEnabled,
   setLeadMirror,
   leadReadFromRecordsEnabled,
+  setLeadReadFromRecords,
 } from '../../../phase2Flags';
 
 /**
@@ -38,6 +39,7 @@ export const Phase2LeadStorageCard: React.FC<Props> = ({ canManageData }) => {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<MigrationResult | null>(null);
   const [error, setError] = useState<string>('');
+  const [justSwitched, setJustSwitched] = useState(false);
 
   const readingLive = leadReadFromRecordsEnabled();
 
@@ -162,15 +164,49 @@ export const Phase2LeadStorageCard: React.FC<Props> = ({ canManageData }) => {
           </label>
         </div>
 
-        {/* Read source status (set in Step 2C only) */}
+        {/* Step 2C: the live switch (read source) */}
         <div className="pt-4 border-t border-border-base dark:border-border-muted">
           <div className="text-xs text-text-muted uppercase tracking-wide">Reading leads from</div>
           <div className="font-semibold text-text-base">
-            {readingLive ? 'Safe records (live) — the switch is ON' : 'Old box (default)'}
+            {readingLive ? 'Safe records (live) — the switch is ON ✅' : 'Old box (default)'}
           </div>
-          <p className="text-xs text-text-muted mt-1">
-            The live switch is turned on only in Step 2C, after the counts above match and you say go.
-          </p>
+
+          {(() => {
+            const countsMatch = recordCount !== null && recordCount >= 0 && recordCount === blobCount && blobCount > 0;
+            return (
+              <div className="mt-3">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={readingLive}
+                    disabled={!canManageData || (!readingLive && !countsMatch)}
+                    onChange={(e) => {
+                      setLeadReadFromRecords(e.target.checked);
+                      setJustSwitched(true);
+                    }}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <span>
+                    <span className="font-semibold text-text-base">
+                      3. Switch to safe records (the live switch)
+                    </span>
+                    <span className="block text-xs text-text-muted">
+                      {readingLive
+                        ? 'Your CRM is reading from safe records. Two devices can no longer wipe each other. Untick to go back to the old box instantly.'
+                        : countsMatch
+                        ? 'Counts match — safe to switch. After you tick this, REFRESH the page for it to take effect.'
+                        : 'Locked until the two counts above are equal (press "Copy", then "Refresh counts").'}
+                    </span>
+                  </span>
+                </label>
+                {justSwitched && (
+                  <div className="mt-2 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 text-sm p-3">
+                    🔄 Now <b>refresh the page</b> for this to take effect. If anything looks off after refresh, come back here and untick it — your leads are safe either way.
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </SettingsSectionCard>

@@ -149,8 +149,8 @@ import { useDiagnostics } from "./hooks/useDiagnostics";
 import { UrlErrorBanner } from "./components/common/UrlErrorBanner";
 import { auth, isFirebaseConfigured } from "./firebase";
 import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSync";
-import { saveLeadToCloud, deleteLeadFromCloud } from "./leadSync";
-import { leadMirrorEnabled } from "./phase2Flags";
+import { saveLeadToCloud, deleteLeadFromCloud, subscribeToLeads } from "./leadSync";
+import { leadMirrorEnabled, leadReadFromRecordsEnabled } from "./phase2Flags";
 import { useWebsiteEnquiries, isAutoAddEnquiry, toLead as enquiryToLead } from "./components/leads/WebsiteEnquiriesPanel";
 import { answersToCredentials, listCredRequests, removeCredRequest } from "./services/credRequests";
 import { bestProposalFor, mergeAgreedServices, proposalToAgreedServices } from "./services/proposalToServices";
@@ -202,11 +202,15 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   }, []);
 
   // --- CORE DATA & UNDO/REDO HOOKS ---
-  const { state: leads, set: setLeads } = useUndoRedo<Lead>(
+  const { state: leads, set: setLeads, hydrate: hydrateLeads } = useUndoRedo<Lead>(
     KEYS.leads,
     load(KEYS.leads, []),
     addToast,
   );
+  // Always-current leads, for use inside async subscription callbacks (which
+  // otherwise capture a stale `leads` from their render).
+  const leadsRef = useRef(leads);
+  leadsRef.current = leads;
   /**
    * Free Business Check-up enquiries go straight into Leads (no tap needed),
    * so none is missed. Waits a moment so saved leads have loaded first.
@@ -269,15 +273,18 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   }, [currentUid, hydrateTasks]);
 
   // --- PHASE 2 (Step 2A): SAFE MIRROR of leads into the per-record store ---
-  // When the `lead_mirror` flag is ON, every new/changed lead is ALSO written to
-  // users/{uid}/leads/{id}, and removed leads are deleted there. This runs in
-  // PARALLEL with the existing blob (which is still the source of truth), so it
-  // cannot change anything the app shows. Nothing reads these records yet.
-  // We diff against the last-mirrored snapshot so only genuinely-changed leads
-  // are written (setDoc is idempotent, so a re-write is harmless anyway).
+  // When the `lead_mirror` flag is ON (or we're reading from records in 2C),
+  // every new/changed lead is ALSO written to users/{uid}/leads/{id}, and
+  // removed leads are deleted there. In 2A this runs in PARALLEL with the blob
+  // (still the source of truth), so it can't change what the app shows. We diff
+  // against the last-mirrored snapshot so only genuinely-changed leads are
+  // written (setDoc is idempotent, so a re-write is harmless anyway).
   const mirroredLeadsRef = useRef<Map<string, string>>(new Map());
+  // Ids deleted locally — so an eventually-consistent cloud snapshot can't re-add
+  // a just-deleted lead when we're reading live (2C).
+  const deletedLeadIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!currentUid || !leadMirrorEnabled()) return;
+    if (!currentUid || !(leadMirrorEnabled() || leadReadFromRecordsEnabled())) return;
     const prev = mirroredLeadsRef.current;
     const next = new Map<string, string>();
     for (const lead of leads) {
@@ -287,10 +294,34 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
       if (prev.get(lead.id) !== json) void saveLeadToCloud(currentUid, lead);
     }
     for (const id of prev.keys()) {
-      if (!next.has(id)) void deleteLeadFromCloud(currentUid, id);
+      if (!next.has(id)) {
+        deletedLeadIdsRef.current.add(id);
+        void deleteLeadFromCloud(currentUid, id);
+      }
     }
     mirroredLeadsRef.current = next;
   }, [leads, currentUid]);
+
+  // --- PHASE 2 (Step 2C): READ leads live from the per-record store ---
+  // Gated on the `lead_read` flag (default OFF; switching it takes effect after a
+  // refresh). When ON, the per-record collection becomes the source of truth and
+  // two devices / the portal can no longer overwrite each other's whole list.
+  // SAFETY: we never blank out a non-empty list with an empty snapshot, and we
+  // pre-seed mirroredLeadsRef with the incoming records so the mirror effect
+  // above doesn't echo them straight back (no write loop).
+  useEffect(() => {
+    if (!currentUid || !leadReadFromRecordsEnabled()) return;
+    const unsubscribe = subscribeToLeads(currentUid, (records) => {
+      const fresh = records.filter((l) => l?.id && !deletedLeadIdsRef.current.has(l.id));
+      // Don't let a transient empty/short read wipe the leads that are showing.
+      if (fresh.length === 0 && leadsRef.current.length > 0) return;
+      const seeded = new Map<string, string>();
+      for (const l of fresh) seeded.set(l.id, JSON.stringify(l));
+      mirroredLeadsRef.current = seeded;
+      hydrateLeads(fresh);
+    });
+    return unsubscribe;
+  }, [currentUid, hydrateLeads]);
 
   // --- STANDARD STATE (No Undo/Redo yet) ---
   const [invoices, setInvoices] = useState<Invoice[]>(() =>
