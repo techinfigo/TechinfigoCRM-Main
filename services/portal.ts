@@ -56,7 +56,7 @@ export const PORTAL_FEATURE_OPTIONS: { id: string; label: string }[] = [
 ];
 export const setPortalFeatures = (clientId: string, features: string[]) => call<{ ok: true }>({ action: 'features', clientId, features });
 
-export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadAddress?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string };
+export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadAddress?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string; leadDetails?: Record<string, string> };
 export const pullPortalActions = () => call<{ actions: PortalAction[] }>({ action: 'pull' }).then((r) => r.actions || []);
 export const ackPortalActions = (ids: string[]) => call<{ ok: true }>({ action: 'ack', ids });
 
@@ -132,6 +132,9 @@ export function buildSnapshot(
         note: l.notes || '',
         at: l.dateAdded || '',
         nextFollowUp: l.nextFollowUpDateTime || '',
+        // Carry portal details (e.g. clinic appointment) so they round-trip and
+        // survive even if the portal's own durable store ever misses them.
+        ...(l.details && Object.keys(l.details).length ? { details: l.details } : {}),
         activity: (l.followUpHistory || [])
           .slice()
           .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))

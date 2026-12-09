@@ -120,6 +120,13 @@ export interface Lead {
     emailHistory?: any[]; // Placeholder
     followUpHistory?: FollowUpLogItem[];
     customFieldValues?: { [key: string]: any };
+    /**
+     * Portal lead details (per business type): e.g. clinic appointment date,
+     * real-estate budget/BHK. Set by the client in the portal and carried on the
+     * lead so it round-trips safely (a second home alongside the portal's own
+     * durable store) and the appointment can't be lost.
+     */
+    details?: Record<string, string>;
 }
 
 export interface LeadCheckup {

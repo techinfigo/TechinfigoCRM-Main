@@ -637,6 +637,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                 dateAdded: new Date().toISOString(),
                 notes: a.leadNote || undefined,
                 leadType: "General" as const,
+                ...(a.leadDetails && Object.keys(a.leadDetails).length ? { details: a.leadDetails } : {}),
               }));
             const updatedLeads = portalData.current.leads.map((l) => {
               let next = l;
@@ -656,6 +657,11 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                     ...(typeof a.leadCompany === "string" ? { companyName: a.leadCompany || undefined } : {}),
                     ...(typeof a.leadAddress === "string" ? { address: a.leadAddress || undefined } : {}),
                     ...(typeof a.leadNote === "string" ? { notes: a.leadNote } : {}),
+                    // Keep the portal details (e.g. appointment) on the lead too, merged
+                    // so an edit never wipes a detail that wasn't part of this change.
+                    ...(a.leadDetails && Object.keys(a.leadDetails).length
+                      ? { details: { ...(next.details || {}), ...a.leadDetails } }
+                      : {}),
                   };
                   continue;
                 }
