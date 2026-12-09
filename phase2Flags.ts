@@ -1,0 +1,43 @@
+/**
+ * PHASE 2 — feature flags for the move to per-record lead storage.
+ *
+ * Both default OFF. They live in localStorage so the owner can flip them from
+ * the Settings screen WITHOUT a new deploy, and flip them back in one click if
+ * anything looks wrong ("rollback in seconds"). Shipping the code changes
+ * nothing until a flag is turned on.
+ *
+ *  - lead_mirror : ALSO save every lead as its own record (users/{uid}/leads/{id}),
+ *                  in parallel with the existing blob. Nothing reads it yet, so
+ *                  turning this on cannot change what the app shows. (Step 2A)
+ *  - lead_read   : READ leads live from the per-record store instead of the blob,
+ *                  so two devices / the portal can no longer overwrite each
+ *                  other's whole list. The one real "switch". (Step 2C)
+ */
+
+const MIRROR_KEY = 'phase2_lead_mirror';
+const READ_KEY = 'phase2_lead_read';
+
+function flagOn(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+function setFlag(key: string, on: boolean): void {
+  try {
+    if (on) localStorage.setItem(key, 'on');
+    else localStorage.removeItem(key);
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+/** Step 2A — mirror new/changed leads into the per-record store (safe, additive). */
+export const leadMirrorEnabled = (): boolean => flagOn(MIRROR_KEY);
+export const setLeadMirror = (on: boolean): void => setFlag(MIRROR_KEY, on);
+
+/** Step 2C — read leads live from the per-record store (the live switch). */
+export const leadReadFromRecordsEnabled = (): boolean => flagOn(READ_KEY);
+export const setLeadReadFromRecords = (on: boolean): void => setFlag(READ_KEY, on);

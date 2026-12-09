@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { SettingsSectionCard } from '../SettingsSectionCard';
 import { Button } from '../../common/Button';
 import { FeatureKey, PermissionAction, ImportSummary, BackupData } from '../../../types';
+import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
 
 interface DataExportSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
@@ -40,6 +41,8 @@ export const DataExportSettingsView: React.FC<DataExportSettingsViewProps> = ({ 
     
     return (
         <div className="space-y-6">
+            <Phase2LeadStorageCard canManageData={canManageData} />
+
             <SettingsSectionCard
                 title="Full Backup & Restore"
                 description="Create a full snapshot of your entire CRM workspace, or restore from a previous backup. Use with caution."

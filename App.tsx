@@ -149,6 +149,8 @@ import { useDiagnostics } from "./hooks/useDiagnostics";
 import { UrlErrorBanner } from "./components/common/UrlErrorBanner";
 import { auth, isFirebaseConfigured } from "./firebase";
 import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSync";
+import { saveLeadToCloud, deleteLeadFromCloud } from "./leadSync";
+import { leadMirrorEnabled } from "./phase2Flags";
 import { useWebsiteEnquiries, isAutoAddEnquiry, toLead as enquiryToLead } from "./components/leads/WebsiteEnquiriesPanel";
 import { answersToCredentials, listCredRequests, removeCredRequest } from "./services/credRequests";
 import { bestProposalFor, mergeAgreedServices, proposalToAgreedServices } from "./services/proposalToServices";
@@ -265,6 +267,30 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
     });
     return unsubscribe;
   }, [currentUid, hydrateTasks]);
+
+  // --- PHASE 2 (Step 2A): SAFE MIRROR of leads into the per-record store ---
+  // When the `lead_mirror` flag is ON, every new/changed lead is ALSO written to
+  // users/{uid}/leads/{id}, and removed leads are deleted there. This runs in
+  // PARALLEL with the existing blob (which is still the source of truth), so it
+  // cannot change anything the app shows. Nothing reads these records yet.
+  // We diff against the last-mirrored snapshot so only genuinely-changed leads
+  // are written (setDoc is idempotent, so a re-write is harmless anyway).
+  const mirroredLeadsRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!currentUid || !leadMirrorEnabled()) return;
+    const prev = mirroredLeadsRef.current;
+    const next = new Map<string, string>();
+    for (const lead of leads) {
+      if (!lead?.id) continue;
+      const json = JSON.stringify(lead);
+      next.set(lead.id, json);
+      if (prev.get(lead.id) !== json) void saveLeadToCloud(currentUid, lead);
+    }
+    for (const id of prev.keys()) {
+      if (!next.has(id)) void deleteLeadFromCloud(currentUid, id);
+    }
+    mirroredLeadsRef.current = next;
+  }, [leads, currentUid]);
 
   // --- STANDARD STATE (No Undo/Redo yet) ---
   const [invoices, setInvoices] = useState<Invoice[]>(() =>
