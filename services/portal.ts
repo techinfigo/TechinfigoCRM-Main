@@ -61,6 +61,7 @@ export const deletePortalLeads = (clientId: string, leadIds: string[]) => call<{
 export const PORTAL_FEATURE_OPTIONS: { id: string; label: string }[] = [
   { id: 'leads', label: 'Leads' },
   { id: 'customers', label: 'Customers (converted leads)' },
+  { id: 'siteteam', label: 'Site Team (visit marking)' },
   { id: 'home', label: 'Dashboard (Home)' },
   { id: 'calendar', label: 'Content Calendar' },
   { id: 'payments', label: 'Finances' },
