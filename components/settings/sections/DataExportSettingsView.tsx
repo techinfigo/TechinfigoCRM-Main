@@ -5,6 +5,7 @@ import { FeatureKey, PermissionAction, ImportSummary, BackupData } from '../../.
 import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
 import { ClientCrmStep1Card } from './ClientCrmStep1Card';
 import { ClientStagesCard } from './ClientStagesCard';
+import { EmailSetupCard } from './EmailSetupCard';
 
 interface DataExportSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
@@ -46,6 +47,8 @@ export const DataExportSettingsView: React.FC<DataExportSettingsViewProps> = ({ 
             <ClientCrmStep1Card canManageData={canManageData} />
 
             <ClientStagesCard canManageData={canManageData} />
+
+            <EmailSetupCard />
 
             <Phase2LeadStorageCard canManageData={canManageData} />
 

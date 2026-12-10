@@ -79,6 +79,9 @@ export const WEBHOOK_BASE = `${(process.env.WEBSITE_URL || 'https://www.techinfi
 /** Step 7: get a client's lead-capture webhook token. */
 export const getPortalWebhook = (clientId: string) => call<{ token: string }>({ action: 'webhookInfo', clientId }).then((r) => r.token);
 
+/** Step 8: send a test email to confirm the email service is set up. */
+export const sendTestEmail = (to: string) => call<{ ok: true }>({ action: 'testEmail', to });
+
 export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadAddress?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string; leadDetails?: Record<string, string>; leadStage?: string; leadStageAt?: string; leadLostReason?: string };
 export const pullPortalActions = () => call<{ actions: PortalAction[] }>({ action: 'pull' }).then((r) => r.actions || []);
 export const ackPortalActions = (ids: string[]) => call<{ ok: true }>({ action: 'ack', ids });
