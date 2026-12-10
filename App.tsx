@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { GoogleGenAI } from "@google/genai";
 import {
   Lead,
@@ -61,9 +61,10 @@ import { Sidebar } from "./components/Sidebar";
 import { TopNavbar } from "./components/TopNavbar";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { QuickAddLead } from "./components/leads/QuickAddLead";
+import { TrashModal } from "./components/leads/TrashModal";
 import { AddMenu, type AddMenuItem } from "./components/AddMenu";
 import { invoicesNowPaid, clientAccount } from "./selectors/money";
-import type { Opportunity, PaymentMethod, ClientPlanItem } from "./types";
+import type { Opportunity, PaymentMethod, ClientPlanItem, TrashedLead } from "./types";
 import { UserPlus, Briefcase, ClipboardCheck, FolderKanban, FileText, Wallet, Receipt, ListPlus } from "lucide-react";
 import { DashboardView } from "./components/views/DashboardView";
 import { LeadsView } from "./components/views/LeadsView";
@@ -154,7 +155,7 @@ import { leadMirrorEnabled, leadReadFromRecordsEnabled, workspacesEnabled } from
 import { useWebsiteEnquiries, isAutoAddEnquiry, toLead as enquiryToLead } from "./components/leads/WebsiteEnquiriesPanel";
 import { answersToCredentials, listCredRequests, removeCredRequest } from "./services/credRequests";
 import { bestProposalFor, mergeAgreedServices, proposalToAgreedServices } from "./services/proposalToServices";
-import { ackPortalActions, buildSnapshot, deletePortalLeads, pullPortalActions, syncPortal } from "./services/portal";
+import { ackPortalActions, buildSnapshot, deletePortalLeads, restorePortalLeads, pullPortalActions, syncPortal } from "./services/portal";
 import { IntegrationsHub } from "./components/views/IntegrationsHub";
 
 interface AppProps {
@@ -378,6 +379,13 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   const [auditRecords, setAuditRecords] = useState<AuditRecord[]>(() =>
     load(KEYS.auditRecords, []),
   );
+  // Step 11A: Trash — deleted leads kept recoverable for 30 days, then auto-removed.
+  const [trashedLeads, setTrashedLeads] = useState<TrashedLead[]>(() => {
+    const raw = load<TrashedLead[]>(KEYS.trashedLeads, []);
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    return Array.isArray(raw) ? raw.filter((t) => t && t.lead && (t.deletedAt || 0) > cutoff) : [];
+  });
+  const [showTrash, setShowTrash] = useState(false);
   const [clientDocuments, setClientDocuments] = useState<ClientDocument[]>(() =>
     load(KEYS.clientDocuments, []),
   );
@@ -785,6 +793,33 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   );
   useEffect(() => save(KEYS.customFields, customFields), [customFields]);
   useEffect(() => save(KEYS.auditRecords, auditRecords), [auditRecords]);
+  useEffect(() => save(KEYS.trashedLeads, trashedLeads), [trashedLeads]);
+
+  // Step 11A: Trash actions — Restore brings a lead back (and un-tombstones it on
+  // the client's portal); Delete forever removes only from Trash. No other data touched.
+  const restoreTrashedLead = useCallback((leadId: string) => {
+    const entry = trashedLeads.find((t) => t.lead.id === leadId);
+    if (!entry) return;
+    const lead = entry.lead;
+    setLeads([lead, ...leads.filter((l) => l.id !== lead.id)], {
+      type: "create",
+      payload: lead,
+      description: "Restored lead from Trash",
+    });
+    setTrashedLeads((prev) => prev.filter((t) => t.lead.id !== leadId));
+    if (lead.clientId) {
+      restorePortalLeads(lead.clientId, [lead.id]).catch(() => {});
+      window.setTimeout(() => portalSyncNow(lead.clientId!), 400);
+    }
+  }, [trashedLeads, leads, setLeads]);
+
+  const purgeTrashedLead = useCallback((leadId: string) => {
+    setTrashedLeads((prev) => prev.filter((t) => t.lead.id !== leadId));
+  }, []);
+
+  const emptyTrash = useCallback(() => {
+    setTrashedLeads([]);
+  }, []);
   useEffect(() => save(KEYS.teamMembers, teamMembers), [teamMembers]);
   useEffect(
     () => save(KEYS.roleDefinitions, roleDefinitions),
@@ -2418,6 +2453,8 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             leads={visibleLeads}
             auditRecords={auditRecords}
             teamMembers={teamMembers}
+            trashCount={trashedLeads.length}
+            onOpenTrash={() => setShowTrash(true)}
             onAddLead={() => openModal("LEAD_FORM")}
             onEditLead={(l) => openModal("LEAD_FORM", { lead: l })}
             onDeleteLead={(id) => {
@@ -2430,6 +2467,13 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                   description: "Deleted lead",
                 },
               );
+              // Step 11A: keep a recoverable copy in Trash (30 days) instead of losing it.
+              if (removed) {
+                setTrashedLeads((prev) => [
+                  { lead: removed, deletedAt: Date.now(), deletedBy: currentUser?.name },
+                  ...prev.filter((t) => t.lead.id !== removed.id),
+                ]);
+              }
               // Tombstone it on the client's portal so it drops now and never returns,
               // then push a fresh snapshot.
               if (removed?.clientId) {
@@ -3030,6 +3074,14 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             description: `Added lead ${lead.name}`,
           })
         }
+      />
+      <TrashModal
+        isOpen={showTrash}
+        onClose={() => setShowTrash(false)}
+        trashedLeads={trashedLeads}
+        onRestore={restoreTrashedLead}
+        onPurge={purgeTrashedLead}
+        onEmptyTrash={emptyTrash}
       />
       <div className="flex-1 flex flex-col overflow-hidden relative pb-16 lg:pb-0">
         <TopNavbar

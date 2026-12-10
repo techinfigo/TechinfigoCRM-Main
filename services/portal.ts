@@ -56,6 +56,8 @@ export const syncPortal = (clientId: string, snapshot: unknown) => call<{ ok: tr
 
 /** Tell the portal a lead was deleted in the CRM, so it drops it and never brings it back. */
 export const deletePortalLeads = (clientId: string, leadIds: string[]) => call<{ ok: true }>({ action: 'deleteLead', clientId, leadIds });
+/** Step 11A: lift the tombstone on restored leads so they can return to the portal. */
+export const restorePortalLeads = (clientId: string, leadIds: string[]) => call<{ ok: true }>({ action: 'restoreLead', clientId, leadIds });
 
 /** Which portal tabs are unlocked for this client. Leads is always on. */
 export const PORTAL_FEATURE_OPTIONS: { id: string; label: string }[] = [

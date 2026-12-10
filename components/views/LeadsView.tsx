@@ -34,6 +34,8 @@ interface LeadsViewProps {
   onOpenEmailComposeModal: (lead: Lead) => void; 
   onNavigateToAuditCreate: (data: { type: 'Lead' | 'Client', id: string, name: string }) => void;
   onNavigateToIntegrations?: () => void;
+  trashCount?: number; // Step 11A
+  onOpenTrash?: () => void; // Step 11A
 }
 
 const getStatusClassNames = (status: LeadStatus): string => {
@@ -152,7 +154,7 @@ const LeadCardComponent: React.FC<{
     );
 });
 
-export const LeadsView: React.FC<LeadsViewProps> = ({ leads, auditRecords, teamMembers, onAddLead, onEditLead, onDeleteLead, onUpdateStatus, onCreateProposal, hasPermission, onImportLeads, onSelectLeadForDetail, onOpenAuditFormModal, onOpenAuditReportModal, onOpenFollowUpModal, onOpenEmailComposeModal, onNavigateToAuditCreate, onNavigateToIntegrations }) => {
+export const LeadsView: React.FC<LeadsViewProps> = ({ leads, auditRecords, teamMembers, onAddLead, onEditLead, onDeleteLead, onUpdateStatus, onCreateProposal, hasPermission, onImportLeads, onSelectLeadForDetail, onOpenAuditFormModal, onOpenAuditReportModal, onOpenFollowUpModal, onOpenEmailComposeModal, onNavigateToAuditCreate, onNavigateToIntegrations, trashCount = 0, onOpenTrash }) => {
   const [viewMode, setViewMode] = useState<LeadViewMode>('List');
   // Website enquiries open in the same card, as a third view next to List and Pipeline.
   const [showEnquiries, setShowEnquiries] = useState(false);
@@ -608,6 +610,11 @@ export const LeadsView: React.FC<LeadsViewProps> = ({ leads, auditRecords, teamM
                 <Button onClick={handleExportClick} variant="outline" size="sm" title="Export CSV" aria-label="Export CSV" leftIcon={<Download className="w-3.5 h-3.5" />}>
                     <span className="hidden 2xl:inline ml-1">Export</span>
                 </Button>
+                {onOpenTrash && (
+                    <Button onClick={onOpenTrash} variant="outline" size="sm" title="Trash (recover deleted leads)" aria-label="Trash" leftIcon={<Trash2 className="w-3.5 h-3.5" />}>
+                        <span className="hidden 2xl:inline ml-1">Trash{trashCount > 0 ? ` (${trashCount})` : ''}</span>
+                    </Button>
+                )}
                 {onNavigateToIntegrations && (
                     <Button onClick={onNavigateToIntegrations} variant="outline" size="sm" className="text-secondary-accent hover:text-secondary-accent border-secondary-accent/20 hover:border-secondary-accent bg-secondary-accent/5 dark:bg-secondary-accent/5" leftIcon={<Webhook className="w-3.5 h-3.5 mr-1" />}>
                         Auto-Capture Webhooks

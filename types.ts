@@ -136,6 +136,13 @@ export interface Lead {
     lostReason?: string;
 }
 
+/** Step 11A: a lead moved to Trash — kept recoverable for 30 days, then auto-purged. */
+export interface TrashedLead {
+    lead: Lead;
+    deletedAt: number; // ms epoch
+    deletedBy?: string; // who deleted it (agency user)
+}
+
 export interface LeadCheckup {
     biz: string;
     customerWord: string;
