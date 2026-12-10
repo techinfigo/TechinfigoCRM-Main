@@ -150,7 +150,7 @@ import { UrlErrorBanner } from "./components/common/UrlErrorBanner";
 import { auth, isFirebaseConfigured } from "./firebase";
 import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSync";
 import { saveLeadToCloud, deleteLeadFromCloud, subscribeToLeads } from "./leadSync";
-import { leadMirrorEnabled, leadReadFromRecordsEnabled } from "./phase2Flags";
+import { leadMirrorEnabled, leadReadFromRecordsEnabled, workspacesEnabled } from "./phase2Flags";
 import { useWebsiteEnquiries, isAutoAddEnquiry, toLead as enquiryToLead } from "./components/leads/WebsiteEnquiriesPanel";
 import { answersToCredentials, listCredRequests, removeCredRequest } from "./services/credRequests";
 import { bestProposalFor, mergeAgreedServices, proposalToAgreedServices } from "./services/proposalToServices";
@@ -211,6 +211,32 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   // otherwise capture a stale `leads` from their render).
   const leadsRef = useRef(leads);
   leadsRef.current = leads;
+
+  // --- Client-CRM Step 1: two workspaces (My Agency / Clients) ---
+  // All OFF unless the `crm_workspaces` flag is on; then the CRM shows a switch
+  // and filters leads by whether they belong to a client (clientId) or the
+  // agency (no clientId). No data is moved — this is a view filter only.
+  const wsOn = workspacesEnabled();
+  const [workspace, setWorkspace] = useState<'agency' | 'clients'>(() => {
+    try { return localStorage.getItem('crm_ws_sel') === 'clients' ? 'clients' : 'agency'; } catch { return 'agency'; }
+  });
+  const [selectedClientId, setSelectedClientId] = useState<string>(() => {
+    try { return localStorage.getItem('crm_ws_client') || 'all'; } catch { return 'all'; }
+  });
+  const changeWorkspace = (w: 'agency' | 'clients') => {
+    setWorkspace(w);
+    try { localStorage.setItem('crm_ws_sel', w); } catch { /* ignore */ }
+  };
+  const changeSelectedClient = (id: string) => {
+    setSelectedClientId(id);
+    try { localStorage.setItem('crm_ws_client', id); } catch { /* ignore */ }
+  };
+  // Leads for the active workspace. Flag OFF => exactly `leads` (no change).
+  const visibleLeads = useMemo(() => {
+    if (!wsOn) return leads;
+    if (workspace === 'agency') return leads.filter((l) => !l.clientId);
+    return leads.filter((l) => l.clientId && (selectedClientId === 'all' || l.clientId === selectedClientId));
+  }, [wsOn, workspace, selectedClientId, leads]);
   /**
    * Free Business Check-up enquiries go straight into Leads (no tap needed),
    * so none is missed. Waits a moment so saved leads have loaded first.
@@ -2275,7 +2301,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             invoices={invoices}
             payments={payments}
             opportunities={opportunities}
-            leads={leads}
+            leads={visibleLeads}
             projects={projects}
             teamMembers={teamMembers}
             expenses={expenses}
@@ -2370,7 +2396,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
       case "LEADS":
         return (
           <LeadsView
-            leads={leads}
+            leads={visibleLeads}
             auditRecords={auditRecords}
             teamMembers={teamMembers}
             onAddLead={() => openModal("LEAD_FORM")}
@@ -2990,6 +3016,12 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
         <TopNavbar
           currentUser={currentUser}
           onLogout={handleLogout}
+          workspacesEnabled={wsOn}
+          workspace={workspace}
+          onSetWorkspace={changeWorkspace}
+          workspaceClients={billableClients.map((c) => ({ id: c.id, name: c.name }))}
+          selectedClientId={selectedClientId}
+          onSelectClient={changeSelectedClient}
           onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
           isCollapsed={isSidebarCollapsed}

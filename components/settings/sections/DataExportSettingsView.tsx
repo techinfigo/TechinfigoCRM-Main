@@ -3,6 +3,7 @@ import { SettingsSectionCard } from '../SettingsSectionCard';
 import { Button } from '../../common/Button';
 import { FeatureKey, PermissionAction, ImportSummary, BackupData } from '../../../types';
 import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
+import { ClientCrmStep1Card } from './ClientCrmStep1Card';
 
 interface DataExportSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
@@ -41,6 +42,8 @@ export const DataExportSettingsView: React.FC<DataExportSettingsViewProps> = ({ 
     
     return (
         <div className="space-y-6">
+            <ClientCrmStep1Card canManageData={canManageData} />
+
             <Phase2LeadStorageCard canManageData={canManageData} />
 
             <SettingsSectionCard

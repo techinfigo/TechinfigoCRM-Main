@@ -16,6 +16,9 @@
 
 const MIRROR_KEY = 'phase2_lead_mirror';
 const READ_KEY = 'phase2_lead_read';
+// Client-CRM upgrade — Step 1: split the CRM into "My Agency" and "Clients"
+// workspaces. OFF by default, so shipping it changes nothing until flipped.
+const WORKSPACES_KEY = 'crm_workspaces';
 
 function flagOn(key: string): boolean {
   try {
@@ -41,3 +44,7 @@ export const setLeadMirror = (on: boolean): void => setFlag(MIRROR_KEY, on);
 /** Step 2C — read leads live from the per-record store (the live switch). */
 export const leadReadFromRecordsEnabled = (): boolean => flagOn(READ_KEY);
 export const setLeadReadFromRecords = (on: boolean): void => setFlag(READ_KEY, on);
+
+/** Client-CRM Step 1 — show the two-workspace split (My Agency / Clients). */
+export const workspacesEnabled = (): boolean => flagOn(WORKSPACES_KEY);
+export const setWorkspaces = (on: boolean): void => setFlag(WORKSPACES_KEY, on);

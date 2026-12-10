@@ -31,6 +31,13 @@ import { NotificationItem } from './NotificationItem';
 interface TopNavbarProps {
   currentUser: TeamMember | null;
   onLogout: () => void;
+  // Client-CRM Step 1: two-workspace switch (only shown when enabled by the flag).
+  workspacesEnabled?: boolean;
+  workspace?: 'agency' | 'clients';
+  onSetWorkspace?: (w: 'agency' | 'clients') => void;
+  workspaceClients?: { id: string; name: string }[];
+  selectedClientId?: string;
+  onSelectClient?: (id: string) => void;
   onToggleSidebar: () => void;
   onToggleCollapse: () => void;
   isCollapsed: boolean;
@@ -105,7 +112,7 @@ const ActionIconButton = React.forwardRef<HTMLButtonElement, ActionIconButtonPro
 // -- END: Action Icon Button Component --
 
 export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
-    const { currentUser, onLogout, onToggleSidebar, onToggleCollapse, isCollapsed, currentTheme, onToggleTheme, notifications, unreadEmails, unreadChats, chatMessages, unreadChatCount, onMarkContactAsRead, setCurrentView, setActiveCommunicationTab, onOpenViewEmailModal, onMarkEmailRead, onMarkNotificationRead, onOpenTaskModal, globalSnoozeUntil, onSetGlobalSnooze, onSnoozeNotification, onOpenTaskFromNotification } = props;
+    const { currentUser, onLogout, onToggleSidebar, onToggleCollapse, isCollapsed, currentTheme, onToggleTheme, notifications, unreadEmails, unreadChats, chatMessages, unreadChatCount, onMarkContactAsRead, setCurrentView, setActiveCommunicationTab, onOpenViewEmailModal, onMarkEmailRead, onMarkNotificationRead, onOpenTaskModal, globalSnoozeUntil, onSetGlobalSnooze, onSnoozeNotification, onOpenTaskFromNotification, workspacesEnabled, workspace = 'agency', onSetWorkspace, workspaceClients = [], selectedClientId = 'all', onSelectClient } = props;
     
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -245,6 +252,25 @@ export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
                     <div className="w-8 h-8 bg-premium-accent text-secondary-accent rounded-full flex items-center justify-center font-bold">T</div>
                     <span className="font-bold text-xl text-text-heading dark:text-text-heading tracking-tight hidden sm:block">TECHINFIGO</span>
                 </div>
+
+                {/* Client-CRM Step 1: workspace switch (only when the flag is on) */}
+                {workspacesEnabled && (
+                    <div className="flex items-center gap-2 ml-1">
+                        <div className="flex items-center rounded-full bg-slate-100 dark:bg-zinc-800/60 p-0.5">
+                            <button type="button" onClick={() => onSetWorkspace?.('agency')} title="Your own Techinfigo work"
+                                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold transition ${workspace === 'agency' ? 'bg-white dark:bg-zinc-700 text-text-heading shadow-sm' : 'text-text-muted hover:text-text-base'}`}>My Agency</button>
+                            <button type="button" onClick={() => onSetWorkspace?.('clients')} title="Run your clients' CRMs"
+                                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold transition ${workspace === 'clients' ? 'bg-white dark:bg-zinc-700 text-text-heading shadow-sm' : 'text-text-muted hover:text-text-base'}`}>Clients</button>
+                        </div>
+                        {workspace === 'clients' && (
+                            <select value={selectedClientId} onChange={(e) => onSelectClient?.(e.target.value)}
+                                className="rounded-full bg-slate-100 dark:bg-zinc-800/60 text-xs font-semibold text-text-base dark:text-slate-200 px-3 py-1.5 border border-transparent focus:outline-none focus:ring-2 focus:ring-secondary-accent max-w-[150px]">
+                                <option value="all">All clients</option>
+                                {workspaceClients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                        )}
+                    </div>
+                )}
             </div>
 
             <div className="flex-1 justify-center px-4 hidden lg:flex">
