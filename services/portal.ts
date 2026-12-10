@@ -35,10 +35,22 @@ export const BUSINESS_PIPELINES: { id: string; label: string }[] = [
   { id: 'd2c', label: 'D2C / Online Store' },
 ];
 
-export type PortalTeamMember = { name: string; phone: string };
+export type PortalRole = 'manager' | 'sales' | 'reception' | 'siteteam';
+export type PortalTeamMember = { name: string; phone: string; role?: PortalRole };
 /** Add / update / remove a client's portal team. Each staff logs in with their own number + password. */
-export const setPortalTeam = (clientId: string, members: { name: string; phone: string; password?: string }[]) =>
+export const setPortalTeam = (clientId: string, members: { name: string; phone: string; password?: string; role?: PortalRole }[]) =>
   call<{ team: PortalTeamMember[] }>({ action: 'team', clientId, members });
+
+/** Step 3: set a client's numeric limits (max team members, etc.). */
+export const setPortalLimits = (clientId: string, limits: { maxTeam?: number; maxSiteTeam?: number; callNumbers?: number }) =>
+  call<{ ok: true }>({ action: 'limits', clientId, limits });
+
+export const PORTAL_ROLES: { id: PortalRole; label: string; hint: string }[] = [
+  { id: 'manager', label: 'Manager', hint: 'All leads, add/edit, change stage' },
+  { id: 'sales', label: 'Sales', hint: 'Only their own leads, add/edit, change stage' },
+  { id: 'reception', label: 'Reception / Front desk', hint: 'Add leads, mark visits' },
+  { id: 'siteteam', label: 'Site Team', hint: 'Only their visits, no adding' },
+];
 
 export const syncPortal = (clientId: string, snapshot: unknown) => call<{ ok: true }>({ action: 'sync', clientId, snapshot });
 

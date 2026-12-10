@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { MonitorSmartphone, KeyRound, MessageCircle, Loader2, Power, ExternalLink, RefreshCw, GitBranch, Users, Plus, Trash2, LayoutGrid } from 'lucide-react';
 import type { Client, ClientPlanItem } from '../../types';
-import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures } from '../../services/portal';
+import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures, setPortalLimits, PORTAL_ROLES, type PortalRole } from '../../services/portal';
 
 /**
  * Give a client their own dashboard: phone number + a starter password.
@@ -24,22 +24,35 @@ export const ClientPortalTab: React.FC<{
   const [shareText, setShareText] = useState<string | null>(null);
   const [synced, setSynced] = useState(false);
 
-  // Team members: each logs in with their own number + password.
-  type TeamRow = { name: string; phone: string; password: string; existing: boolean };
-  const [team, setTeam] = useState<TeamRow[]>(() => (client.portal?.team || []).map((m) => ({ name: m.name, phone: m.phone, password: '', existing: true })));
+  // Team members: each logs in with their own number + password + a role (Step 3).
+  type TeamRow = { name: string; phone: string; password: string; role: PortalRole; existing: boolean };
+  const [team, setTeam] = useState<TeamRow[]>(() => (client.portal?.team || []).map((m) => ({ name: m.name, phone: m.phone, password: '', role: (m.role as PortalRole) || 'sales', existing: true })));
   const [teamBusy, setTeamBusy] = useState(false);
   const [teamMsg, setTeamMsg] = useState<string | null>(null);
   const [teamErr, setTeamErr] = useState<string | null>(null);
+  // Step 3: Super-Admin limit on how many team members this client can have.
+  const [maxTeam, setMaxTeam] = useState<number>(client.portal?.limits?.maxTeam ?? 5);
+  const [limitBusy, setLimitBusy] = useState(false);
+  const [limitMsg, setLimitMsg] = useState<string | null>(null);
 
-  const addMember = () => setTeam((t) => [...t, { name: '', phone: '', password: '', existing: false }]);
+  const addMember = () => setTeam((t) => [...t, { name: '', phone: '', password: '', role: 'sales', existing: false }]);
   const updateMember = (i: number, patch: Partial<TeamRow>) => setTeam((t) => t.map((m, k) => (k === i ? { ...m, ...patch } : m)));
   const removeMember = (i: number) => setTeam((t) => t.filter((_, k) => k !== i));
+  const saveLimit = async () => {
+    setLimitBusy(true); setLimitMsg(null);
+    try {
+      await setPortalLimits(client.id, { maxTeam });
+      onUpdateClient({ ...client, portal: { ...(client.portal || { enabled: on, phone }), limits: { ...(client.portal?.limits || {}), maxTeam } } });
+      setLimitMsg('Saved.');
+    } catch { setLimitMsg('Could not save.'); }
+    setLimitBusy(false);
+  };
   const saveTeam = async () => {
     setTeamBusy(true); setTeamErr(null); setTeamMsg(null);
     try {
-      const members = team.map((m) => ({ name: m.name.trim(), phone: m.phone.replace(/\D/g, '').slice(-10), password: m.password || undefined }));
+      const members = team.map((m) => ({ name: m.name.trim(), phone: m.phone.replace(/\D/g, '').slice(-10), password: m.password || undefined, role: m.role }));
       const r = await setPortalTeam(client.id, members);
-      setTeam(r.team.map((m) => ({ name: m.name, phone: m.phone, password: '', existing: true })));
+      setTeam(r.team.map((m) => ({ name: m.name, phone: m.phone, password: '', role: (m.role as PortalRole) || 'sales', existing: true })));
       onUpdateClient({ ...client, portal: { ...(client.portal || { enabled: on, phone }), team: r.team } });
       setTeamMsg(r.team.length ? `Saved. ${r.team.length} team member${r.team.length === 1 ? '' : 's'} can log in.` : 'Team cleared.');
     } catch (e) {
@@ -186,18 +199,35 @@ export const ClientPortalTab: React.FC<{
             <Users className="w-5 h-5 shrink-0 text-text-muted mt-0.5" />
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-text-heading dark:text-white text-sm">Team access</p>
-              <p className="text-sm text-text-muted">Add the client’s staff. Each person logs in with their own mobile number + password and sees the same leads &amp; calendar. Leave the password blank to keep an existing one.</p>
+              <p className="text-sm text-text-muted">Add the client’s staff. Each person logs in with their own mobile number + password, with a <b>role</b> that controls what they can do. Leave the password blank to keep an existing one.</p>
+
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold">Max team members:</span>
+                <input type="number" min={1} max={50} value={maxTeam} onChange={(e) => setMaxTeam(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} className={`${input} w-20`} />
+                {maxTeam !== (client.portal?.limits?.maxTeam ?? 5) && (
+                  <button type="button" disabled={limitBusy} onClick={saveLimit} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold disabled:opacity-50">{limitBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Save limit</button>
+                )}
+                {limitMsg && <span className="text-sm text-emerald-600 font-medium">{limitMsg}</span>}
+              </div>
 
               <div className="mt-3 space-y-2">
                 {team.length === 0 && <p className="text-sm text-text-muted italic">No team members yet. Only the owner can log in.</p>}
                 {team.map((m, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <input value={m.name} onChange={(e) => updateMember(i, { name: e.target.value })} placeholder="Name (e.g. Pooja)" className={`${input} flex-1 min-w-[120px]`} />
-                    <input value={m.phone} onChange={(e) => updateMember(i, { phone: e.target.value })} placeholder="10-digit mobile" inputMode="numeric" className={`${input} w-40`} />
-                    <input value={m.password} onChange={(e) => updateMember(i, { password: e.target.value })} placeholder={m.existing ? 'Password (keep)' : 'Set password'} className={`${input} w-40`} />
+                    <input value={m.phone} onChange={(e) => updateMember(i, { phone: e.target.value })} placeholder="10-digit mobile" inputMode="numeric" className={`${input} w-36`} />
+                    <input value={m.password} onChange={(e) => updateMember(i, { password: e.target.value })} placeholder={m.existing ? 'Password (keep)' : 'Set password'} className={`${input} w-36`} />
+                    <select value={m.role} onChange={(e) => updateMember(i, { role: e.target.value as PortalRole })} title="What this person can do" className={`${input} w-44`}>
+                      {PORTAL_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                    </select>
                     <button type="button" onClick={() => removeMember(i)} title="Remove" className="h-10 w-10 grid place-items-center rounded-lg text-text-muted hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
                   </div>
                 ))}
+                {team.length > 0 && (
+                  <p className="text-xs text-text-muted pt-1">
+                    Roles: <b>Manager</b> = all leads, add/edit, change stage · <b>Sales</b> = only their own leads · <b>Reception</b> = add leads, mark visits · <b>Site Team</b> = only their visits, no adding.
+                  </p>
+                )}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
