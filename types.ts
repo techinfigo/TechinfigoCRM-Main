@@ -127,6 +127,13 @@ export interface Lead {
      * durable store) and the appointment can't be lost.
      */
     details?: Record<string, string>;
+    /** Client-CRM Step 2: the client's 5-stage pipeline id
+     * (new/contacted/interested/converted/lost), for leads on the v2 stage model.
+     * clientStageAt = when it last changed (latest-wins). lostReason = required
+     * reason when a client lead is marked lost. */
+    clientStage?: string;
+    clientStageAt?: string;
+    lostReason?: string;
 }
 
 export interface LeadCheckup {

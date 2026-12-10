@@ -56,7 +56,10 @@ export const PORTAL_FEATURE_OPTIONS: { id: string; label: string }[] = [
 ];
 export const setPortalFeatures = (clientId: string, features: string[]) => call<{ ok: true }>({ action: 'features', clientId, features });
 
-export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadAddress?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string; leadDetails?: Record<string, string> };
+/** Step 2: switch a client's portal to the new 5-stage pipeline ('v2') or back to legacy (''). */
+export const setPortalStageModel = (clientId: string, model: 'v2' | '') => call<{ ok: true }>({ action: 'stageModel', clientId, model });
+
+export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadAddress?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string; leadDetails?: Record<string, string>; leadStage?: string; leadStageAt?: string; leadLostReason?: string };
 export const pullPortalActions = () => call<{ actions: PortalAction[] }>({ action: 'pull' }).then((r) => r.actions || []);
 export const ackPortalActions = (ids: string[]) => call<{ ok: true }>({ action: 'ack', ids });
 

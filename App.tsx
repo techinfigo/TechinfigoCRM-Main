@@ -691,9 +691,28 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                   };
                   continue;
                 }
-                const validStages = ["New Lead", "Contacted", "Proposal Sent", "Negotiation", "Closed Won", "Closed Lost"];
-                const st = a.leadStatus && validStages.includes(a.leadStatus) ? a.leadStatus : next.status;
-                next = { ...next, status: st as typeof next.status, ...(a.leadNote ? { notes: a.leadNote } : {}), lastContactedDate: new Date().toISOString() };
+                if (a.leadStage) {
+                  // Step 2: client sent a 5-stage id (new/contacted/interested/converted/lost).
+                  // The CRM always understands it (no "unknown stage dropped"), and the
+                  // newest change wins so a sync can never push a stale stage back.
+                  const prevAt = next.clientStageAt || "";
+                  const incomingAt = a.leadStageAt || new Date(a.at || Date.now()).toISOString();
+                  if (!prevAt || incomingAt >= prevAt) {
+                    const idToStatus: Record<string, typeof next.status> = { new: "New Lead", contacted: "Contacted", interested: "Negotiation", converted: "Closed Won", lost: "Closed Lost" };
+                    next = {
+                      ...next,
+                      status: idToStatus[a.leadStage] || next.status,
+                      clientStage: a.leadStage,
+                      clientStageAt: incomingAt,
+                      ...(a.leadLostReason ? { lostReason: a.leadLostReason } : {}),
+                    };
+                  }
+                } else {
+                  const validStages = ["New Lead", "Contacted", "Proposal Sent", "Negotiation", "Closed Won", "Closed Lost"];
+                  const st = a.leadStatus && validStages.includes(a.leadStatus) ? a.leadStatus : next.status;
+                  next = { ...next, status: st as typeof next.status };
+                }
+                next = { ...next, ...(a.leadNote ? { notes: a.leadNote } : {}), lastContactedDate: new Date().toISOString() };
                 // Client set a next follow-up date from their portal.
                 if (a.leadNextFollowUp) next = { ...next, nextFollowUpDateTime: a.leadNextFollowUp };
                 // Client logged an activity (call / WhatsApp / visit) — mirror it into the lead's history.
