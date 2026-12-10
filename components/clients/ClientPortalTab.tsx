@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { MonitorSmartphone, KeyRound, MessageCircle, Loader2, Power, ExternalLink, RefreshCw, GitBranch, Users, Plus, Trash2, LayoutGrid } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { MonitorSmartphone, KeyRound, MessageCircle, Loader2, Power, ExternalLink, RefreshCw, GitBranch, Users, Plus, Trash2, LayoutGrid, Webhook, Copy } from 'lucide-react';
 import type { Client, ClientPlanItem } from '../../types';
-import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures, setPortalLimits, PORTAL_ROLES, type PortalRole } from '../../services/portal';
+import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures, setPortalLimits, PORTAL_ROLES, getPortalWebhook, WEBHOOK_BASE, type PortalRole } from '../../services/portal';
 
 /**
  * Give a client their own dashboard: phone number + a starter password.
@@ -34,6 +34,22 @@ export const ClientPortalTab: React.FC<{
   const [maxTeam, setMaxTeam] = useState<number>(client.portal?.limits?.maxTeam ?? 5);
   const [limitBusy, setLimitBusy] = useState(false);
   const [limitMsg, setLimitMsg] = useState<string | null>(null);
+  // Step 7: lead-capture webhook URL for this client.
+  const [hookToken, setHookToken] = useState<string>('');
+  const [copied, setCopied] = useState<string>('');
+  useEffect(() => {
+    if (!on) return;
+    getPortalWebhook(client.id).then(setHookToken).catch(() => {});
+  }, [on, client.id]);
+  const hookUrl = hookToken ? `${WEBHOOK_BASE}/${hookToken}` : '';
+  const formSnippet = hookUrl ? `<form action="${hookUrl}" method="POST">
+  <input name="name" placeholder="Your name" required />
+  <input name="phone" placeholder="Phone number" required />
+  <input name="message" placeholder="Message" />
+  <input type="hidden" name="source" value="Website" />
+  <button type="submit">Send</button>
+</form>` : '';
+  const copy = (text: string, which: string) => { navigator.clipboard?.writeText(text).then(() => { setCopied(which); setTimeout(() => setCopied(''), 1500); }).catch(() => {}); };
 
   const addMember = () => setTeam((t) => [...t, { name: '', phone: '', password: '', role: 'sales', existing: false }]);
   const updateMember = (i: number, patch: Partial<TeamRow>) => setTeam((t) => t.map((m, k) => (k === i ? { ...m, ...patch } : m)));
@@ -192,6 +208,38 @@ export const ClientPortalTab: React.FC<{
           </div>
         </div>
       </div>
+
+      {on && (
+        <div className="rounded-xl border border-border-base dark:border-slate-700 p-4">
+          <div className="flex items-start gap-3">
+            <Webhook className="w-5 h-5 shrink-0 text-text-muted mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-text-heading dark:text-white text-sm">Lead capture (website &amp; ads)</p>
+              <p className="text-sm text-text-muted">Any lead sent to this secret link lands straight in {client.name}&rsquo;s pipeline (stage New). Give it to their web person or connect IndiaMART / JustDial / Google via Zapier. The client never sees this link.</p>
+              {hookUrl ? (
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <span className="text-xs font-semibold text-text-muted">Webhook URL</span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <input readOnly value={hookUrl} className={`${input} font-mono text-xs`} onFocus={(e) => e.currentTarget.select()} />
+                      <button type="button" onClick={() => copy(hookUrl, 'url')} className="h-10 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold shrink-0"><Copy className="w-4 h-4" /> {copied === 'url' ? 'Copied' : 'Copy'}</button>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-text-muted">Website form snippet (paste on their site)</span>
+                    <div className="flex items-start gap-2 mt-1">
+                      <pre className="flex-1 min-w-0 overflow-x-auto whitespace-pre text-[11px] bg-slate-50 dark:bg-slate-800 rounded-lg p-2.5 border border-border-base dark:border-slate-700">{formSnippet}</pre>
+                      <button type="button" onClick={() => copy(formSnippet, 'snip')} className="h-10 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold shrink-0"><Copy className="w-4 h-4" /> {copied === 'snip' ? 'Copied' : 'Copy'}</button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-text-muted">Loading the webhook link…</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {on && (
         <div className="rounded-xl border border-border-base dark:border-slate-700 p-4">

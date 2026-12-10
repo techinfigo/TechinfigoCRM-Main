@@ -62,6 +62,7 @@ export const PORTAL_FEATURE_OPTIONS: { id: string; label: string }[] = [
   { id: 'leads', label: 'Leads' },
   { id: 'customers', label: 'Customers (converted leads)' },
   { id: 'siteteam', label: 'Site Team (visit marking)' },
+  { id: 'sources', label: 'Lead Sources (read-only)' },
   { id: 'home', label: 'Dashboard (Home)' },
   { id: 'calendar', label: 'Content Calendar' },
   { id: 'payments', label: 'Finances' },
@@ -72,6 +73,11 @@ export const setPortalFeatures = (clientId: string, features: string[]) => call<
 
 /** Step 2: switch a client's portal to the new 5-stage pipeline ('v2') or back to legacy (''). */
 export const setPortalStageModel = (clientId: string, model: 'v2' | '') => call<{ ok: true }>({ action: 'stageModel', clientId, model });
+
+/** Step 7: the client's lead-capture webhook base URL. */
+export const WEBHOOK_BASE = `${(process.env.WEBSITE_URL || 'https://www.techinfigo.com').replace(/\/$/, '')}/api/hooks/in`;
+/** Step 7: get a client's lead-capture webhook token. */
+export const getPortalWebhook = (clientId: string) => call<{ token: string }>({ action: 'webhookInfo', clientId }).then((r) => r.token);
 
 export type PortalAction = { id: string; clientId: string; planId: string; action: 'approve' | 'change'; comment: string; at: number; leadId?: string; leadStatus?: string; leadNote?: string; leadNew?: boolean; leadEdit?: boolean; leadCompany?: string; leadAddress?: string; leadPriority?: string; leadHot?: boolean; leadName?: string; leadPhone?: string; leadNextFollowUp?: string; leadActivityType?: string; leadActivityNote?: string; leadDetails?: Record<string, string>; leadStage?: string; leadStageAt?: string; leadLostReason?: string };
 export const pullPortalActions = () => call<{ actions: PortalAction[] }>({ action: 'pull' }).then((r) => r.actions || []);
