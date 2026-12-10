@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { MonitorSmartphone, KeyRound, MessageCircle, Loader2, Power, ExternalLink, RefreshCw, GitBranch, Users, Plus, Trash2, LayoutGrid, Webhook, Copy } from 'lucide-react';
+import { MonitorSmartphone, KeyRound, MessageCircle, Loader2, Power, ExternalLink, RefreshCw, GitBranch, Users, Plus, Trash2, LayoutGrid, Webhook, Copy, Sparkles, FileBarChart } from 'lucide-react';
 import type { Client, ClientPlanItem } from '../../types';
-import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures, setPortalLimits, PORTAL_ROLES, getPortalWebhook, WEBHOOK_BASE, type PortalRole } from '../../services/portal';
+import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures, setPortalLimits, PORTAL_ROLES, getPortalWebhook, WEBHOOK_BASE, setPortalAutomations, generatePortalReport, type PortalRole } from '../../services/portal';
 
 /**
  * Give a client their own dashboard: phone number + a starter password.
@@ -41,6 +41,37 @@ export const ClientPortalTab: React.FC<{
     if (!on) return;
     getPortalWebhook(client.id).then(setHookToken).catch(() => {});
   }, [on, client.id]);
+  // Step 10: optional automations (all OFF by default, Super-Admin turns on).
+  const [autom, setAutom] = useState({
+    whatsappWelcome: !!client.portal?.automations?.whatsappWelcome,
+    sourceSummary: !!client.portal?.automations?.sourceSummary,
+    monthlyReport: !!client.portal?.automations?.monthlyReport,
+  });
+  const [automBusy, setAutomBusy] = useState(false);
+  const [automMsg, setAutomMsg] = useState<string | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportMsg, setReportMsg] = useState<string | null>(null);
+  const toggleAutom = async (key: 'whatsappWelcome' | 'sourceSummary' | 'monthlyReport', value: boolean) => {
+    const next = { ...autom, [key]: value };
+    setAutom(next); setAutomBusy(true); setAutomMsg(null);
+    try {
+      await setPortalAutomations(client.id, { [key]: value });
+      onUpdateClient({ ...client, portal: { ...(client.portal || { enabled: on, phone }), automations: next } });
+      setAutomMsg('Saved.');
+    } catch {
+      setAutom(autom); // revert on failure — no silent data loss
+      setAutomMsg('Could not save.');
+    }
+    setAutomBusy(false);
+  };
+  const runReport = async () => {
+    setReportBusy(true); setReportMsg(null);
+    try {
+      await generatePortalReport(client.id);
+      setReportMsg('Report ready — the client can see it in their portal.');
+    } catch { setReportMsg('Could not generate the report.'); }
+    setReportBusy(false);
+  };
   const hookUrl = hookToken ? `${WEBHOOK_BASE}/${hookToken}` : '';
   const formSnippet = hookUrl ? `<form action="${hookUrl}" method="POST">
   <input name="name" placeholder="Your name" required />
@@ -285,6 +316,48 @@ export const ClientPortalTab: React.FC<{
                 {teamErr && <span className="text-sm text-rose-600 font-medium">{teamErr}</span>}
               </div>
               <p className="mt-2 text-xs text-text-muted">Removing a member signs them out right away (everyone re-logs in once). Same portal link for all: {PORTAL_URL}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {on && (
+        <div className="rounded-xl border border-border-base dark:border-slate-700 p-4">
+          <div className="flex items-start gap-3">
+            <Sparkles className="w-5 h-5 shrink-0 text-text-muted mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-text-heading dark:text-white text-sm">Optional automations</p>
+              <p className="text-sm text-text-muted">Extra helpers for {client.name}. All are <b>off</b> unless you turn them on. Nothing changes the client&rsquo;s existing data.</p>
+
+              <div className="mt-3 space-y-2">
+                {([
+                  { key: 'sourceSummary' as const, label: 'Lead-source summary', desc: 'Show the client where their leads came from (Website, Ads, Walk-in) in their portal.' },
+                  { key: 'monthlyReport' as const, label: 'Monthly report', desc: 'Make a simple month report (leads, sources, visits, posts) the client can open in their portal. Built automatically on the 1st.' },
+                  { key: 'whatsappWelcome' as const, label: 'WhatsApp welcome message', desc: 'Prepare a ready welcome message for new leads. (Sending needs WhatsApp Business setup — for now it only drafts the text.)' },
+                ]).map((a) => (
+                  <label key={a.key} className="flex items-start gap-3 p-2.5 rounded-lg border border-border-base dark:border-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autom[a.key]}
+                      disabled={automBusy}
+                      onChange={(e) => toggleAutom(a.key, e.target.checked)}
+                      className="mt-0.5 w-4 h-4 shrink-0"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-text-heading dark:text-white">{a.label}</span>
+                      <span className="block text-xs text-text-muted">{a.desc}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {automMsg && <p className="mt-2 text-sm text-emerald-600 font-medium">{automMsg}</p>}
+
+              {autom.monthlyReport && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={reportBusy} onClick={runReport} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold text-text-heading dark:text-white disabled:opacity-50">{reportBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileBarChart className="w-4 h-4" />} Generate this month&rsquo;s report now</button>
+                  {reportMsg && <span className="text-sm text-emerald-600 font-medium">{reportMsg}</span>}
+                </div>
+              )}
             </div>
           </div>
         </div>
