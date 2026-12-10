@@ -60,6 +60,7 @@ export const deletePortalLeads = (clientId: string, leadIds: string[]) => call<{
 /** Which portal tabs are unlocked for this client. Leads is always on. */
 export const PORTAL_FEATURE_OPTIONS: { id: string; label: string }[] = [
   { id: 'leads', label: 'Leads' },
+  { id: 'customers', label: 'Customers (converted leads)' },
   { id: 'home', label: 'Dashboard (Home)' },
   { id: 'calendar', label: 'Content Calendar' },
   { id: 'payments', label: 'Finances' },
