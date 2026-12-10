@@ -386,6 +386,10 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
     return Array.isArray(raw) ? raw.filter((t) => t && t.lead && (t.deletedAt || 0) > cutoff) : [];
   });
   const [showTrash, setShowTrash] = useState(false);
+  // Step 11C: when the last full backup was downloaded (ms epoch, 0 = never).
+  const [lastBackupAt, setLastBackupAt] = useState<number>(() => {
+    try { return Number(localStorage.getItem(KEYS.lastBackupAt) || 0); } catch { return 0; }
+  });
   const [clientDocuments, setClientDocuments] = useState<ClientDocument[]>(() =>
     load(KEYS.clientDocuments, []),
   );
@@ -2184,6 +2188,10 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    // Step 11C: remember when the last backup was taken + log it.
+    try { localStorage.setItem(KEYS.lastBackupAt, String(Date.now())); } catch { /* ignore */ }
+    setLastBackupAt(Date.now());
+    logActivity({ actionType: "BACKUP", entityType: "System", details: "Downloaded a full data backup" });
   };
 
   const handleImportData = (jsonString: string) => {
@@ -3042,6 +3050,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             }
             onRepairStorage={repairStorage}
             onExportData={handleExportData}
+            cloudSyncOn={!!currentUid}
             onImportData={handleImportData}
             hasPermission={hasPermission}
             activeSection={"general"}

@@ -73,6 +73,7 @@ export const KEYS = {
     sops: 'crm_sops',
     audits: 'crm_audits', // New key for Audits module
     trashedLeads: 'crm_trashedLeads', // Step 11A: soft-deleted leads (recoverable for 30 days)
+    lastBackupAt: 'crm_lastBackupAt', // Step 11C: ms epoch of the last data export/backup
 };
 
 // Generic load/save functions

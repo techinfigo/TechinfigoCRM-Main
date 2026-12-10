@@ -6,12 +6,14 @@ import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
 import { ClientCrmStep1Card } from './ClientCrmStep1Card';
 import { ClientStagesCard } from './ClientStagesCard';
 import { EmailSetupCard } from './EmailSetupCard';
+import { BackupSafetyCard } from './BackupSafetyCard';
 
 interface DataExportSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
   onRepairStorage: () => void;
   onExportData: () => void;
   onImportData: (fileContent: string) => void;
+  cloudSyncOn?: boolean; // Step 11C
 }
 
 const ArrowDownTrayIcon = () => <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path d="M10.75 2.75a.75.75 0 00-1.5 0v8.614L6.295 8.235a.75.75 0 10-1.09 1.03l4.25 4.5a.75.75 0 001.09 0l4.25-4.5a.75.75 0 00-1.09-1.03l-2.955 3.129V2.75z" /><path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" /></svg>;
@@ -20,7 +22,7 @@ const ArchiveBoxXMarkIcon = () => <svg xmlns="http://www.w3.org/2000/svg" viewBo
 const WrenchIcon = () => <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M11.09 4.846A3.992 3.992 0 0010 4.5a3.992 3.992 0 00-1.09.346l-.37-.37a1.5 1.5 0 00-2.122 2.122l.371.37A3.992 3.992 0 006 8.09V10H4.5a1.5 1.5 0 000 3H6v1.91a3.992 3.992 0 001.154 1.09l-.37.371a1.5 1.5 0 002.122 2.122l.37-.37A3.992 3.992 0 0010 17.5a3.992 3.992 0 001.09-.346l.37.37a1.5 1.5 0 002.122-2.122l-.371-.37A3.992 3.992 0 0014 13.91V13h1.5a1.5 1.5 0 000-3H14v-1.91a3.992 3.992 0 00-1.154-1.09l.37-.371a1.5 1.5 0 00-2.122-2.122l-.37.37zM10 12.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z" clipRule="evenodd" /></svg>;
 
 
-export const DataExportSettingsView: React.FC<DataExportSettingsViewProps> = ({ hasPermission, onRepairStorage, onExportData, onImportData }) => {
+export const DataExportSettingsView: React.FC<DataExportSettingsViewProps> = ({ hasPermission, onRepairStorage, onExportData, onImportData, cloudSyncOn = false }) => {
     const canManageData = hasPermission('adminData', 'canManage');
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [fileName, setFileName] = useState('');
@@ -51,6 +53,8 @@ export const DataExportSettingsView: React.FC<DataExportSettingsViewProps> = ({ 
             <EmailSetupCard />
 
             <Phase2LeadStorageCard canManageData={canManageData} />
+
+            <BackupSafetyCard onBackupNow={onExportData} cloudSyncOn={cloudSyncOn} canManageData={canManageData} />
 
             <SettingsSectionCard
                 title="Full Backup & Restore"

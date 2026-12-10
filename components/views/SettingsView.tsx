@@ -64,6 +64,7 @@ interface SettingsViewProps {
   onRepairStorage: () => void;
   onExportData: () => void;
   onImportData: (fileContent: string) => void;
+  cloudSyncOn?: boolean; // Step 11C
   onSimulateIncomingLead: (source: string) => void;
   
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
@@ -128,7 +129,7 @@ export const SettingsView: React.FC<SettingsViewProps> = (props) => {
                 />;
       
       case 'dataExportAndBackup':
-        return <DataExportSettingsView hasPermission={hasPermission} onRepairStorage={props.onRepairStorage} onExportData={props.onExportData} onImportData={props.onImportData} />;
+        return <DataExportSettingsView hasPermission={hasPermission} onRepairStorage={props.onRepairStorage} onExportData={props.onExportData} onImportData={props.onImportData} cloudSyncOn={props.cloudSyncOn} />;
 
       case 'security':
         return <SecuritySettingsView appSettings={props.appSettings} onSaveSettings={props.onSaveSettings} currentUser={props.currentUser} hasPermission={hasPermission} />;
