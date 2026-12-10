@@ -795,6 +795,25 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   useEffect(() => save(KEYS.auditRecords, auditRecords), [auditRecords]);
   useEffect(() => save(KEYS.trashedLeads, trashedLeads), [trashedLeads]);
 
+  // Step 11B: Activity / Audit log — record who did what, when. Read-only history
+  // shown in Settings → System Logs. Append-only, newest first, capped at 1000.
+  const logActivity = useCallback((entry: { actionType: string; entityType: string; entityName?: string; entityId?: string; details: string }) => {
+    setActivityHistory((prev) => [
+      {
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        userId: currentUser?.id || 'system',
+        userName: currentUser?.name || 'System',
+        actionType: entry.actionType,
+        entityType: entry.entityType,
+        entityId: entry.entityId,
+        entityName: entry.entityName,
+        timestamp: new Date().toISOString(),
+        details: entry.details,
+      },
+      ...prev,
+    ].slice(0, 1000));
+  }, [currentUser]);
+
   // Step 11A: Trash actions — Restore brings a lead back (and un-tombstones it on
   // the client's portal); Delete forever removes only from Trash. No other data touched.
   const restoreTrashedLead = useCallback((leadId: string) => {
@@ -811,15 +830,21 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
       restorePortalLeads(lead.clientId, [lead.id]).catch(() => {});
       window.setTimeout(() => portalSyncNow(lead.clientId!), 400);
     }
-  }, [trashedLeads, leads, setLeads]);
+    logActivity({ actionType: "RESTORE_LEAD", entityType: "Lead", entityId: lead.id, entityName: lead.name, details: `Restored lead "${lead.name}" from Trash` });
+  }, [trashedLeads, leads, setLeads, logActivity]);
 
   const purgeTrashedLead = useCallback((leadId: string) => {
+    const entry = trashedLeads.find((t) => t.lead.id === leadId);
     setTrashedLeads((prev) => prev.filter((t) => t.lead.id !== leadId));
-  }, []);
+    if (entry) logActivity({ actionType: "PURGE_LEAD", entityType: "Lead", entityId: entry.lead.id, entityName: entry.lead.name, details: `Permanently deleted lead "${entry.lead.name}"` });
+  }, [trashedLeads, logActivity]);
 
   const emptyTrash = useCallback(() => {
+    const n = trashedLeads.length;
     setTrashedLeads([]);
-  }, []);
+    if (n > 0) logActivity({ actionType: "EMPTY_TRASH", entityType: "Lead", details: `Emptied Trash — permanently deleted ${n} lead${n === 1 ? '' : 's'}` });
+  }, [trashedLeads, logActivity]);
+
   useEffect(() => save(KEYS.teamMembers, teamMembers), [teamMembers]);
   useEffect(
     () => save(KEYS.roleDefinitions, roleDefinitions),
@@ -2473,6 +2498,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                   { lead: removed, deletedAt: Date.now(), deletedBy: currentUser?.name },
                   ...prev.filter((t) => t.lead.id !== removed.id),
                 ]);
+                logActivity({ actionType: "DELETE_LEAD", entityType: "Lead", entityId: removed.id, entityName: removed.name, details: `Moved lead "${removed.name}" to Trash` });
               }
               // Tombstone it on the client's portal so it drops now and never returns,
               // then push a fresh snapshot.
@@ -2483,7 +2509,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             }}
             onUpdateStatus={(id, status) => {
               const lead = leads.find((l) => l.id === id);
-              if (lead)
+              if (lead) {
                 setLeads(
                   leads.map((l) => (l.id === id ? { ...l, status } : l)),
                   {
@@ -2492,6 +2518,8 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                     description: `Updated lead status to ${status}`,
                   },
                 );
+                if (lead.status !== status) logActivity({ actionType: "STAGE_CHANGE", entityType: "Lead", entityId: lead.id, entityName: lead.name, details: `Moved "${lead.name}" from ${lead.status} to ${status}` });
+              }
             }}
             onCreateProposal={(leadId) => {
               const lead = leads.find((l) => l.id === leadId);
@@ -3067,13 +3095,14 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
       <QuickAddLead
         open={isQuickAddOpen}
         onClose={() => setIsQuickAddOpen(false)}
-        onSave={(lead) =>
+        onSave={(lead) => {
           setLeads([lead, ...leads], {
             type: "batch",
             payload: {},
             description: `Added lead ${lead.name}`,
-          })
-        }
+          });
+          logActivity({ actionType: "CREATE_LEAD", entityType: "Lead", entityId: lead.id, entityName: lead.name, details: `Added lead "${lead.name}" (quick add)` });
+        }}
       />
       <TrashModal
         isOpen={showTrash}
@@ -3708,12 +3737,14 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                   description: `Updated lead "${lead.name}"`,
                 },
               );
+              logActivity({ actionType: "UPDATE_LEAD", entityType: "Lead", entityId: lead.id, entityName: lead.name, details: `Edited lead "${lead.name}"` });
             } else {
               setLeads([lead, ...leads], {
                 type: "create",
                 payload: lead,
                 description: `Created lead "${lead.name}"`,
               });
+              logActivity({ actionType: "CREATE_LEAD", entityType: "Lead", entityId: lead.id, entityName: lead.name, details: `Created lead "${lead.name}"` });
             }
             closeModal();
           }}
