@@ -12,14 +12,26 @@ import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS,
 
 type Screen = 'dashboard' | 'leads' | 'customers' | 'bookings' | 'followups' | 'team' | 'sources' | 'reports' | 'settings';
 
-// Customer-module name by business category (Part E 6A).
-const MEDICAL = ['clinic', 'hospital', 'dental', 'eye', 'diagnostics', 'medical'];
-const SERVICE = ['realestate', 'coaching', 'agency', 'consultant', 'salon', 'gym', 'events', 'services', 'service'];
+// Customer-module name by business category — kept identical to the portal's
+// CUSTOMER_LABELS so the CRM and the client portal always show the same word.
+const CUSTOMER_WORDS: Record<string, string> = {
+  general: 'Customers',
+  clinic: 'Patients',
+  realestate: 'Buyers',
+  coaching: 'Students',
+  restaurant: 'Guests',
+  retail: 'Customers',
+  hotel: 'Guests',
+};
+// Extra aliases some clients may use, mapped to a sensible word.
+const CUSTOMER_WORD_ALIASES: Record<string, string> = {
+  hospital: 'Patients', dental: 'Patients', eye: 'Patients', diagnostics: 'Patients', medical: 'Patients',
+  salon: 'Clients', gym: 'Members', agency: 'Clients', consultant: 'Clients', service: 'Clients', services: 'Clients', events: 'Clients',
+  shop: 'Customers', showroom: 'Customers', travel: 'Guests',
+};
 function customerWord(businessType?: string): string {
   const t = (businessType || 'general').toLowerCase();
-  if (MEDICAL.includes(t)) return 'Patients';
-  if (SERVICE.includes(t)) return 'Clients';
-  return 'Customers';
+  return CUSTOMER_WORDS[t] || CUSTOMER_WORD_ALIASES[t] || 'Customers';
 }
 
 // Booking vocabulary by business type (clinic → appointment, real estate → site visit, coaching → demo).
@@ -27,7 +39,7 @@ function bookingWord(businessType?: string): { one: string; many: string } {
   const t = (businessType || 'general').toLowerCase();
   if (t === 'realestate') return { one: 'Site visit', many: 'Site visits' };
   if (t === 'coaching') return { one: 'Demo', many: 'Demos' };
-  if (MEDICAL.includes(t)) return { one: 'Appointment', many: 'Appointments' };
+  if (['clinic', 'hospital', 'dental', 'eye', 'diagnostics', 'medical'].includes(t)) return { one: 'Appointment', many: 'Appointments' };
   return { one: 'Booking', many: 'Bookings' };
 }
 function bookingDateKey(businessType?: string): string {
