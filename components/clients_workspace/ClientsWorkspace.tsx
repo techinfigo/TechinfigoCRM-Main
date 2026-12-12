@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Home, Target, Users, Calendar, BarChart3, FileText, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2 } from 'lucide-react';
+import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw } from 'lucide-react';
 import type { Client, Lead } from '../../types';
-import { getClientExtras, type ClientExtras } from '../../services/portal';
+import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
 
 /**
  * Phase 4 — Clients workspace (Option C: teal band + cards, light & dark).
@@ -34,9 +34,17 @@ interface Props {
   onBackToAgency: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  onUpdateLead: (lead: Lead) => void;        // update a client lead locally after a stage change
+  onSyncClient: (clientId: string) => void;  // push the client's latest data to the portal
 }
 
-export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, selectedClientId, onSelectClient, onBackToAgency, theme, onToggleTheme }) => {
+// internal stage id of a client lead (default 'new' when unset).
+const stageIdOf = (l: Lead): ClientStageId => {
+  const s = (l.clientStage || '').toLowerCase();
+  return (CLIENT_STAGE_IDS as readonly string[]).includes(s) ? (s as ClientStageId) : 'new';
+};
+
+export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, selectedClientId, onSelectClient, onBackToAgency, theme, onToggleTheme, onUpdateLead, onSyncClient }) => {
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [extras, setExtras] = useState<ClientExtras | null>(null);
   const [loadingExtras, setLoadingExtras] = useState(false);
@@ -98,6 +106,20 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
 
     return { total: leads.length, newToday, callPending, followToday, apptToday, apptUpcoming, notVisited, monthLeadsCount: monthLeads.length, converted: converted.length, convRate, salesMonth, customersCount, sources, alerts };
   }, [clientLeads, extras, businessType]);
+
+  const [stageBusy, setStageBusy] = useState<string | null>(null);
+  const changeStage = async (lead: Lead, toId: ClientStageId, extra?: { reason?: string; convert?: { amount: number; date: string; item?: string } }) => {
+    if (isAll) return;
+    const label = clientStageLabel(businessType, toId);
+    setStageBusy(lead.id);
+    onUpdateLead({ ...lead, clientStage: toId, clientStageAt: new Date().toISOString(), ...(extra?.reason ? { lostReason: extra.reason } : {}) });
+    try {
+      await adminSetLeadStage(selectedClientId, lead.id, label, extra?.reason, extra?.convert);
+      onSyncClient(selectedClientId);
+      getClientExtras(selectedClientId).then(setExtras).catch(() => {});
+    } catch { /* optimistic update stays; next sync reconciles */ }
+    setStageBusy(null);
+  };
 
   const bandName = isAll ? 'All clients' : (client?.name || 'Select a client');
 
@@ -177,6 +199,10 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
             <AllClientsLanding clients={portalClients} clientLeads={clientLeads} onSelectClient={onSelectClient} custWordFor={customerWord} />
           ) : !client ? (
             <EmptyState title="Pick a client" sub="Choose a client from the switcher above to see their CRM." />
+          ) : screen === 'leads' ? (
+            <LeadsScreen leads={clientLeads} businessType={businessType} custWord={custWord} metrics={m} onChangeStage={changeStage} busyId={stageBusy} />
+          ) : screen === 'customers' ? (
+            <CustomersScreen customers={extras?.customers || []} custWord={custWord} loading={loadingExtras} />
           ) : screen !== 'dashboard' ? (
             <ComingSoon label={menu.find((x) => x.id === screen)?.label || ''} client={client.name} />
           ) : (
@@ -259,6 +285,147 @@ const EmptyState: React.FC<{ title: string; sub: string }> = ({ title, sub }) =>
     <p className="text-sm text-[#5b7175] dark:text-slate-400 mt-1">{sub}</p>
   </div>
 );
+
+// ---------------- Leads screen: 6 cards + 5-stage board + stage change ----------------
+type Metrics = { total: number; newToday: number; callPending: number; followToday: number; apptToday: number; apptUpcoming: number; notVisited: number; monthLeadsCount: number; converted: number; convRate: number; salesMonth: number; customersCount: number; sources: { source: string; count: number }[]; alerts: string[] };
+
+const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: string; metrics: Metrics; onChangeStage: (l: Lead, to: ClientStageId, extra?: { reason?: string; convert?: { amount: number; date: string; item?: string } }) => void; busyId: string | null }> = ({ leads, businessType, custWord, metrics, onChangeStage, busyId }) => {
+  const [convertFor, setConvertFor] = useState<Lead | null>(null);
+  const [lostFor, setLostFor] = useState<Lead | null>(null);
+  const [amt, setAmt] = useState(''); const [dt, setDt] = useState(todayKey()); const [item, setItem] = useState('');
+  const [reason, setReason] = useState(LOST_REASONS[0]);
+
+  const cards = [
+    { b: String(metrics.total), l: 'Total Leads', s: `+${metrics.newToday} today` },
+    { b: String(metrics.callPending), l: 'Call Pending', s: metrics.callPending > 0 ? 'to call' : '—', danger: metrics.callPending > 0 },
+    { b: String(metrics.followToday), l: 'Follow-ups', s: 'today' },
+    { b: String(metrics.apptUpcoming), l: 'Appointments', s: metrics.notVisited > 0 ? `${metrics.notVisited} not visited` : 'upcoming', danger: metrics.notVisited > 0 },
+    { b: String(metrics.converted), l: custWord, s: inr(metrics.salesMonth) },
+    { b: `${metrics.convRate}%`, l: 'Conversion', s: metrics.sources[0] ? `${metrics.sources[0].source} best` : '—' },
+  ];
+  const onPick = (l: Lead, to: ClientStageId) => {
+    if (to === 'converted') { setConvertFor(l); setAmt(''); setDt(todayKey()); setItem(''); return; }
+    if (to === 'lost') { setLostFor(l); setReason(LOST_REASONS[0]); return; }
+    onChangeStage(l, to);
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto">
+      <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5 mb-5">
+        {cards.map((c, i) => (
+          <div key={i} className="rounded-2xl bg-white dark:bg-[#002a2f] border-t-4 border-[#fcb632] shadow-sm px-2.5 py-3 text-center">
+            <div className={`text-lg font-black ${c.danger ? 'text-[#ef4444]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{c.b}</div>
+            <div className="text-[10px] font-bold text-[#001d21] dark:text-[#faf6ed] leading-tight mt-0.5">{c.l}</div>
+            <div className="text-[9px] text-[#5b7175] dark:text-slate-400">{c.s}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+        {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((id) => {
+          const col = leads.filter((l) => stageIdOf(l) === id);
+          return (
+            <div key={id} className="rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/5 dark:border-white/10 p-2">
+              <div className="flex items-center justify-between px-1 pb-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#001d21] dark:text-[#faf6ed]">{clientStageLabel(businessType, id)}</span>
+                <span className="text-[10px] font-bold text-[#5b7175] dark:text-slate-400">{col.length}</span>
+              </div>
+              <div className="space-y-2">
+                {col.map((l) => (
+                  <div key={l.id} className="rounded-xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 p-2.5">
+                    <div className="flex items-start justify-between gap-1">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{l.name}</div>
+                        <div className="text-[10px] text-[#5b7175] dark:text-slate-400 truncate">{l.source || '—'}</div>
+                      </div>
+                      {busyId === l.id && <Loader2 className="w-3 h-3 animate-spin text-[#5b7175] shrink-0" />}
+                    </div>
+                    {l.phone && <div className="flex items-center gap-1 mt-2">
+                      <a href={`tel:${l.phone}`} className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-3.5 h-3.5" /></a>
+                      <a href={`https://wa.me/91${(l.phone || '').replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noopener" className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="WhatsApp"><MessageCircle className="w-3.5 h-3.5 text-emerald-600" /></a>
+                      <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="ml-auto text-[10px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-1.5 h-7 max-w-[92px]">
+                        {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
+                      </select>
+                    </div>}
+                  </div>
+                ))}
+                {col.length === 0 && <p className="text-[10px] text-[#5b7175] dark:text-slate-500 px-1 py-2">—</p>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Convert prompt */}
+      {convertFor && (
+        <Overlay onClose={() => setConvertFor(null)} title={`Mark ${convertFor.name} as ${custWord.replace(/s$/, '')}`}>
+          <p className="text-xs text-[#5b7175] dark:text-slate-400 mb-3">Amount and date are required.</p>
+          <input value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder="Amount ₹" className="field" />
+          <input type="date" value={dt} onChange={(e) => setDt(e.target.value)} className="field" />
+          <input value={item} onChange={(e) => setItem(e.target.value)} placeholder="What they took / bought (optional)" className="field" />
+          <div className="flex gap-2 mt-2">
+            <button disabled={!amt || !dt} onClick={() => { onChangeStage(convertFor, 'converted', { convert: { amount: Number(amt), date: dt, item } }); setConvertFor(null); }} className="btn-primary">Save</button>
+            <button onClick={() => setConvertFor(null)} className="btn-ghost">Cancel</button>
+          </div>
+        </Overlay>
+      )}
+      {/* Lost prompt */}
+      {lostFor && (
+        <Overlay onClose={() => setLostFor(null)} title={`Mark ${lostFor.name} as Lost`}>
+          <select value={reason} onChange={(e) => setReason(e.target.value)} className="field">
+            {LOST_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+          <div className="flex gap-2 mt-2">
+            <button onClick={() => { onChangeStage(lostFor, 'lost', { reason }); setLostFor(null); }} className="btn-primary">Save</button>
+            <button onClick={() => setLostFor(null)} className="btn-ghost">Cancel</button>
+          </div>
+        </Overlay>
+      )}
+      <style>{`.field{display:block;width:100%;height:40px;padding:0 12px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,.12);background:#fff;color:#001d21;font-size:14px}.dark .field{background:#001d21;color:#faf6ed;border-color:rgba(255,255,255,.15)}.btn-primary{background:#fcb632;color:#001d21;font-weight:800;font-size:13px;padding:0 16px;height:40px;border-radius:10px}.btn-primary:disabled{opacity:.5}.btn-ghost{border:1px solid rgba(0,0,0,.15);font-weight:700;font-size:13px;padding:0 16px;height:40px;border-radius:10px}.dark .btn-ghost{border-color:rgba(255,255,255,.2);color:#faf6ed}`}</style>
+    </div>
+  );
+};
+
+const Overlay: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#002a2f] text-[#001d21] dark:text-[#faf6ed] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <h3 className="font-black text-base mb-3">{title}</h3>
+      {children}
+    </div>
+  </div>
+);
+
+const CustomersScreen: React.FC<{ customers: ClientCustomer[]; custWord: string; loading: boolean }> = ({ customers, custWord, loading }) => {
+  const sorted = [...customers].sort((a, b) => (b.total || 0) - (a.total || 0));
+  return (
+    <div className="max-w-4xl mx-auto">
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400">{custWord} · {sorted.length}</p>
+        {loading && <Loader2 className="w-4 h-4 animate-spin text-[#5b7175]" />}
+      </div>
+      {sorted.length === 0 ? (
+        <EmptyState title={`No ${custWord.toLowerCase()} yet`} sub={`When a lead is marked converted (with an amount), it shows here as a ${custWord.replace(/s$/, '').toLowerCase()}.`} />
+      ) : (
+        <div className="grid sm:grid-cols-2 gap-3">
+          {sorted.map((c) => (
+            <div key={c.id} className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-black text-[#001d21] dark:text-[#faf6ed] truncate">{c.name}</div>
+                  <div className="text-[11px] text-[#5b7175] dark:text-slate-400">{c.phone || '—'}</div>
+                </div>
+                {c.repeat && <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#fcb632] text-[#001d21]">Repeat</span>}
+              </div>
+              <div className="flex items-center justify-between mt-3">
+                <span className="text-lg font-black text-[#001d21] dark:text-[#faf6ed]">{inr(c.total)}</span>
+                <span className="text-[11px] text-[#5b7175] dark:text-slate-400">{(c.purchases || []).length} visit{(c.purchases || []).length === 1 ? '' : 's'}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const AllClientsLanding: React.FC<{ clients: Client[]; clientLeads: Lead[]; onSelectClient: (id: string) => void; custWordFor: (t?: string) => string }> = ({ clients, clientLeads, onSelectClient }) => (
   <div className="max-w-4xl mx-auto">

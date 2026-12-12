@@ -3063,6 +3063,8 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
         onBackToAgency={() => changeWorkspace('agency')}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onUpdateLead={(lead) => setLeads(leads.map((l) => (l.id === lead.id ? lead : l)), { type: 'update', payload: { old: leads.find((l) => l.id === lead.id), new: lead }, description: `Client lead stage changed` })}
+        onSyncClient={(cid) => portalSyncNow(cid)}
       />
     );
   }

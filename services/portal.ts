@@ -88,6 +88,22 @@ export const sendTestEmail = (to: string) => call<{ ok: true }>({ action: 'testE
 export type ClientCustomer = { id: string; leadId: string; name: string; phone: string; total: number; repeat?: boolean; purchases: { amount: number; date: string; item?: string }[] };
 export type ClientExtras = { ok: boolean; businessType: string; stageV2: boolean; customers: ClientCustomer[]; members: { name: string; phone: string; role: string }[] };
 export const getClientExtras = (clientId: string) => call<ClientExtras>({ action: 'clientExtras', clientId });
+/** Phase 4 (b): super-admin moves a client lead's stage from the Clients workspace. */
+export const adminSetLeadStage = (clientId: string, leadId: string, stage: string, reason?: string, convert?: { amount: number; date: string; item?: string }) =>
+  call<{ ok: true }>({ action: 'adminSetStage', clientId, leadId, stage, ...(reason ? { reason } : {}), ...(convert ? { convert } : {}) });
+
+/** The 5 client stages with the right labels for a business type (CRM Clients workspace). */
+export const CLIENT_STAGE_IDS = ['new', 'contacted', 'interested', 'converted', 'lost'] as const;
+export type ClientStageId = typeof CLIENT_STAGE_IDS[number];
+const CLIENT_STAGE_LABELS: Record<string, Record<ClientStageId, string>> = {
+  general: { new: 'New Lead', contacted: 'Contacted', interested: 'Interested', converted: 'Converted', lost: 'Lost' },
+  clinic: { new: 'New Enquiry', contacted: 'Contacted', interested: 'Appointment Booked', converted: 'Patient Visited', lost: 'Lost' },
+  realestate: { new: 'New Lead', contacted: 'Contacted', interested: 'Site Visit Scheduled', converted: 'Booking Done', lost: 'Lost' },
+  coaching: { new: 'New Enquiry', contacted: 'Contacted', interested: 'Demo Scheduled', converted: 'Admission Done', lost: 'Lost' },
+};
+export const clientStageLabel = (businessType: string | undefined, id: ClientStageId): string =>
+  (CLIENT_STAGE_LABELS[businessType || 'general'] || CLIENT_STAGE_LABELS.general)[id];
+export const LOST_REASONS = ['Not Interested', 'Junk / Wrong Lead', 'Too Expensive', 'Bought Elsewhere', 'No Response'];
 
 /** Step 1c: last automatic server backup status (for the Backup & Safety card). */
 export type BackupStatus = { configured: boolean; lastAt: number | null; dateKey: string | null; docCount: number; bytes: number; ok: boolean; stale: boolean };
