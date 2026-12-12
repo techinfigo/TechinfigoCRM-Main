@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { SettingsSectionCard } from '../SettingsSectionCard';
 import { Button } from '../../common/Button';
-import { Download, CheckCircle2, AlertTriangle, Cloud, CloudOff } from 'lucide-react';
+import { Download, CheckCircle2, AlertTriangle, Cloud, CloudOff, Server, Loader2 } from 'lucide-react';
 import { KEYS } from '../../../storage';
+import { getBackupStatus, runBackupNow, type BackupStatus } from '../../../services/portal';
 
 interface BackupSafetyCardProps {
   onBackupNow: () => void;
@@ -34,6 +35,29 @@ export const BackupSafetyCard: React.FC<BackupSafetyCardProps> = ({ onBackupNow,
   const [lastBackup, setLastBackup] = useState<number>(readLastBackup);
   const stale = !lastBackup || Date.now() - lastBackup > 7 * 24 * 60 * 60 * 1000;
 
+  // Step 1c: automatic nightly server backup status.
+  const [auto, setAuto] = useState<BackupStatus | null>(null);
+  const [autoLoading, setAutoLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    getBackupStatus()
+      .then((r) => { if (alive) setAuto(r.backup); })
+      .catch(() => { if (alive) setAuto(null); })
+      .finally(() => { if (alive) setAutoLoading(false); });
+    return () => { alive = false; };
+  }, []);
+
+  const [runningAuto, setRunningAuto] = useState(false);
+  const runAutoNow = async () => {
+    setRunningAuto(true);
+    try {
+      await runBackupNow();
+      const r = await getBackupStatus();
+      setAuto(r.backup);
+    } catch { /* leave status as-is */ }
+    setRunningAuto(false);
+  };
+
   const backup = () => {
     onBackupNow();
     // Export writes the timestamp to storage synchronously; re-read to refresh.
@@ -46,6 +70,39 @@ export const BackupSafetyCard: React.FC<BackupSafetyCardProps> = ({ onBackupNow,
       description="Keep a copy of all your CRM data safe."
     >
       <div className="space-y-3">
+        {/* Automatic nightly backup (server) */}
+        <div className={`flex items-start gap-2.5 rounded-xl border p-3 ${
+          autoLoading ? 'border-slate-200 dark:border-slate-700'
+          : auto && auto.ok && !auto.stale ? 'border-emerald-200 bg-emerald-50 dark:bg-emerald-500/10'
+          : 'border-amber-300 bg-amber-50 dark:bg-amber-500/10'}`}>
+          {autoLoading ? <Loader2 className="w-5 h-5 text-slate-400 shrink-0 mt-0.5 animate-spin" />
+            : auto && auto.ok && !auto.stale ? <Server className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            : <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />}
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Automatic nightly backup:{' '}
+              {autoLoading ? 'checking…' : !auto || auto.lastAt === null ? 'not run yet' : `${ago(auto.lastAt)}${auto.ok ? '' : ' (failed)'}`}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {autoLoading ? 'Reading the latest backup status…'
+                : !auto || auto.lastAt === null ? 'Your data is backed up automatically every night. The first run will appear here.'
+                : auto.stale ? 'The last automatic backup is over a day old. Check back, or use "Download backup now" meanwhile.'
+                : `All clients, leads and settings were saved automatically (${auto.docCount} records).`}
+            </p>
+            {canManageData && (
+              <button
+                type="button"
+                onClick={runAutoNow}
+                disabled={runningAuto}
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white disabled:opacity-50"
+              >
+                {runningAuto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Server className="w-3.5 h-3.5" />}
+                {runningAuto ? 'Backing up…' : 'Run a backup now'}
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Cloud sync status */}
         <div className="flex items-center gap-2.5 text-sm">
           {cloudSyncOn ? (
@@ -60,12 +117,12 @@ export const BackupSafetyCard: React.FC<BackupSafetyCardProps> = ({ onBackupNow,
           {stale ? <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" /> : <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />}
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              Last backup: {ago(lastBackup)}
+              Last manual download: {ago(lastBackup)}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {stale
-                ? 'It has been a while. Download a fresh backup so nothing can be lost.'
-                : 'Your data is backed up. A weekly backup is a good habit.'}
+                ? 'Keep your own copy too — download a fresh backup so nothing can be lost.'
+                : 'You have your own saved copy. A weekly download is a good habit.'}
             </p>
           </div>
         </div>

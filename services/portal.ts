@@ -84,6 +84,12 @@ export const getPortalWebhook = (clientId: string) => call<{ token: string }>({ 
 /** Step 8: send a test email to confirm the email service is set up. */
 export const sendTestEmail = (to: string) => call<{ ok: true }>({ action: 'testEmail', to });
 
+/** Step 1c: last automatic server backup status (for the Backup & Safety card). */
+export type BackupStatus = { configured: boolean; lastAt: number | null; dateKey: string | null; docCount: number; bytes: number; ok: boolean; stale: boolean };
+export const getBackupStatus = () => call<{ backup: BackupStatus }>({ action: 'backupStatus' });
+/** Step 1c: trigger a server backup right now (e.g. before a migration). */
+export const runBackupNow = () => call<{ backup: unknown }>({ action: 'runBackupNow' });
+
 /** Step 10: optional automations on/off per client. */
 export const setPortalAutomations = (clientId: string, automations: { whatsappWelcome?: boolean; sourceSummary?: boolean; monthlyReport?: boolean }) => call<{ ok: true }>({ action: 'automations', clientId, automations });
 /** Step 10C: generate this month's report for a client now. */
