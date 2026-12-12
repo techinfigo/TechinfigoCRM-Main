@@ -131,7 +131,9 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     // Sales & customers come from the portal (money lives there).
     const purchasesThisMonth = (extras?.customers || []).flatMap((c) => c.purchases || []).filter((p) => (p.date || '').slice(0, 7) === mKey);
     const salesMonth = purchasesThisMonth.reduce((t, p) => t + (p.amount || 0), 0);
+    const salesTotal = (extras?.customers || []).reduce((t, c) => t + (c.total || 0), 0);
     const customersCount = (extras?.customers || []).length;
+    const revPerLead = leads.length ? Math.round(salesTotal / leads.length) : 0;
 
     // Lead sources
     const bySrc = new Map<string, number>();
@@ -145,7 +147,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     const overdueFu = leads.filter((l) => { const d = (l.nextFollowUpDateTime || '').slice(0, 10); return d && d < tKey; }).length;
     if (overdueFu > 0) alerts.push(`${overdueFu} follow-up${overdueFu === 1 ? '' : 's'} overdue`);
 
-    return { total: leads.length, newToday, callPending, followToday, apptToday, apptUpcoming, notVisited, monthLeadsCount: monthLeads.length, converted: converted.length, convRate, salesMonth, customersCount, sources, alerts, funnel };
+    return { total: leads.length, newToday, callPending, followToday, apptToday, apptUpcoming, notVisited, monthLeadsCount: monthLeads.length, converted: converted.length, convRate, salesMonth, salesTotal, revPerLead, customersCount, sources, alerts, funnel };
   }, [clientLeads, extras, businessType]);
 
   const [stageBusy, setStageBusy] = useState<string | null>(null);
@@ -399,7 +401,7 @@ const EmptyState: React.FC<{ title: string; sub: string }> = ({ title, sub }) =>
 );
 
 // ---------------- Leads screen: 6 cards + 5-stage board + stage change ----------------
-type Metrics = { total: number; newToday: number; callPending: number; followToday: number; apptToday: number; apptUpcoming: number; notVisited: number; monthLeadsCount: number; converted: number; convRate: number; salesMonth: number; customersCount: number; sources: { source: string; count: number }[]; alerts: string[]; funnel: { total: number; contacted: number; visit: number; booked: number; lost: number } };
+type Metrics = { total: number; newToday: number; callPending: number; followToday: number; apptToday: number; apptUpcoming: number; notVisited: number; monthLeadsCount: number; converted: number; convRate: number; salesMonth: number; salesTotal: number; revPerLead: number; customersCount: number; sources: { source: string; count: number }[]; alerts: string[]; funnel: { total: number; contacted: number; visit: number; booked: number; lost: number } };
 
 const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: string; metrics: Metrics; onChangeStage: (l: Lead, to: ClientStageId, extra?: { reason?: string; convert?: { amount: number; date: string; item?: string } }) => void; busyId: string | null }> = ({ leads, businessType, custWord, metrics, onChangeStage, busyId }) => {
   const [convertFor, setConvertFor] = useState<Lead | null>(null);
@@ -842,6 +844,7 @@ const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord
       `• ${custWord}: ${m.converted} converted`,
       `• Business done this month: ₹${m.salesMonth.toLocaleString('en-IN')}`,
       `• Conversion rate: ${m.convRate}%`,
+      `• Earned per lead: ₹${m.revPerLead.toLocaleString('en-IN')}`,
     ];
     if (m.sources.length) {
       lines.push(``, `Top lead sources:`);
@@ -872,6 +875,8 @@ const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord
         <div className={card}><div className="text-2xl font-black text-emerald-600">{m.converted}</div><div className="text-[11px] font-bold mt-0.5">{custWord} converted</div></div>
         <div className={card}><div className="text-2xl font-black text-[#001d21] dark:text-[#faf6ed]">₹{m.salesMonth.toLocaleString('en-IN')}</div><div className="text-[11px] font-bold mt-0.5">Business this month</div></div>
         <div className={card}><div className="text-2xl font-black text-[#fcb632]">{m.convRate}%</div><div className="text-[11px] font-bold mt-0.5">Conversion rate</div></div>
+        <div className={card}><div className="text-2xl font-black text-[#001d21] dark:text-[#faf6ed]">₹{m.revPerLead.toLocaleString('en-IN')}</div><div className="text-[11px] font-bold mt-0.5">Earned per lead</div></div>
+        <div className={card}><div className="text-2xl font-black text-emerald-600">₹{m.salesTotal.toLocaleString('en-IN')}</div><div className="text-[11px] font-bold mt-0.5">Total business (all-time)</div></div>
       </div>
 
       <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
