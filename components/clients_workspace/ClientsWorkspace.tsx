@@ -144,8 +144,8 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     { id: 'customers', label: custWord, Icon: Users, ready: true },
     { id: 'bookings', label: bookingWord(businessType).many, Icon: Calendar, ready: true },
     { id: 'followups', label: 'Follow-ups', Icon: ListChecks, ready: true },
-    { id: 'team', label: 'Team', Icon: Users, ready: false },
-    { id: 'sources', label: 'Lead Sources', Icon: Phone, ready: false },
+    { id: 'team', label: 'Team', Icon: Users, ready: true },
+    { id: 'sources', label: 'Lead Sources', Icon: Phone, ready: true },
     { id: 'reports', label: 'Reports', Icon: BarChart3, ready: false },
     { id: 'settings', label: 'Settings', Icon: SettingsIcon, ready: false },
   ];
@@ -224,6 +224,10 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
             <BookingsScreen leads={clientLeads} businessType={businessType} />
           ) : screen === 'followups' ? (
             <FollowupsScreen leads={clientLeads} />
+          ) : screen === 'team' ? (
+            <TeamScreen members={extras?.members || []} loading={loadingExtras} clientName={client.name} />
+          ) : screen === 'sources' ? (
+            <LeadSourcesScreen leads={clientLeads} custWord={custWord} />
           ) : screen !== 'dashboard' ? (
             <ComingSoon label={menu.find((x) => x.id === screen)?.label || ''} client={client.name} />
           ) : (
@@ -571,6 +575,91 @@ const FollowupsScreen: React.FC<{ leads: Lead[] }> = ({ leads }) => {
           <Section title="Upcoming" items={upcoming} empty="Nothing ahead." />
         </>
       )}
+    </div>
+  );
+};
+
+// ---------------- Team screen (portal roster, read-only) ----------------
+const roleColor = (role: string) => {
+  const r = (role || '').toLowerCase();
+  if (r.includes('owner') || r.includes('admin')) return 'bg-[#fcb632] text-[#001d21]';
+  if (r.includes('manager')) return 'bg-[#001d21] text-[#faf6ed] dark:bg-white/15 dark:text-[#faf6ed]';
+  return 'bg-black/5 dark:bg-white/10 text-[#001d21] dark:text-[#faf6ed]';
+};
+const TeamScreen: React.FC<{ members: { name: string; phone: string; role: string }[]; loading: boolean; clientName: string }> = ({ members, loading, clientName }) => (
+  <div className="max-w-3xl mx-auto">
+    <div className="flex items-center justify-between mb-3">
+      <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400">Team · {members.length}</p>
+      {loading && <Loader2 className="w-4 h-4 animate-spin text-[#5b7175]" />}
+    </div>
+    {members.length === 0 ? (
+      <EmptyState title="No team members yet" sub={`${clientName}'s staff who log in to the portal will show here. They are added inside the client's portal under Team.`} />
+    ) : (
+      <>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {members.map((mem, i) => {
+            const wa = (mem.phone || '').replace(/\D/g, '').slice(-10);
+            return (
+              <div key={i} className="flex items-center gap-3 rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
+                <div className="grid place-items-center w-11 h-11 rounded-full bg-[#001d21] text-[#faf6ed] font-black shrink-0">{(mem.name || '?').slice(0, 1).toUpperCase()}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{mem.name || 'Unnamed'}</div>
+                  <div className="text-[11px] text-[#5b7175] dark:text-slate-400 truncate">{mem.phone || '—'}</div>
+                  <span className={`inline-block mt-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${roleColor(mem.role)}`}>{mem.role || 'Staff'}</span>
+                </div>
+                {mem.phone && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <a href={`tel:${mem.phone}`} className="grid place-items-center w-8 h-8 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-4 h-4" /></a>
+                    <a href={`https://wa.me/91${wa}`} target="_blank" rel="noopener" className="grid place-items-center w-8 h-8 rounded-lg bg-[#25D366]/15" title="WhatsApp"><MessageCircle className="w-4 h-4 text-emerald-600" /></a>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-4">Team is managed inside the client&rsquo;s portal. This is a read-only view.</p>
+      </>
+    )}
+  </div>
+);
+
+// ---------------- Lead Sources screen (where leads come from + how they convert) ----------------
+const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string }> = ({ leads, custWord }) => {
+  const rows = useMemo(() => {
+    const map = new Map<string, { total: number; converted: number }>();
+    for (const l of leads) {
+      const s = ((l.source || 'Other').trim()) || 'Other';
+      const cur = map.get(s) || { total: 0, converted: 0 };
+      cur.total += 1;
+      if ((l.clientStage || '').toLowerCase() === 'converted') cur.converted += 1;
+      map.set(s, cur);
+    }
+    return [...map.entries()].map(([source, v]) => ({ source, ...v, rate: v.total ? Math.round((v.converted / v.total) * 100) : 0 })).sort((a, b) => b.total - a.total);
+  }, [leads]);
+  const max = rows[0]?.total || 1;
+
+  if (leads.length === 0) return <EmptyState title="No leads yet" sub="When leads come in, this shows which sources (Google, WhatsApp, walk-in, etc.) bring the most and which convert best." />;
+
+  return (
+    <div className="max-w-3xl mx-auto">
+      <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">Where leads come from · {rows.length} source{rows.length === 1 ? '' : 's'}</p>
+      <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm divide-y divide-black/5 dark:divide-white/5">
+        {rows.map((r, i) => (
+          <div key={r.source} className="p-3.5">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-sm font-bold text-[#001d21] dark:text-[#faf6ed] truncate flex items-center gap-2">
+                {i === 0 && <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#fcb632] text-[#001d21]">TOP</span>}
+                {r.source}
+              </span>
+              <span className="text-xs font-semibold text-[#5b7175] dark:text-slate-400 shrink-0">{r.total} lead{r.total === 1 ? '' : 's'} · {r.converted} {custWord.toLowerCase()} · {r.rate}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+              <div className="h-full rounded-full bg-[#fcb632]" style={{ width: `${Math.max(6, Math.round((r.total / max) * 100))}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-4">Bar length = how many leads. The % is how many of that source&rsquo;s leads became {custWord.toLowerCase()}.</p>
     </div>
   );
 };
