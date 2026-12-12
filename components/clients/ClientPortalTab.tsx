@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { MonitorSmartphone, KeyRound, MessageCircle, Loader2, Power, ExternalLink, RefreshCw, GitBranch, Users, Plus, Trash2, LayoutGrid, Webhook, Copy, Sparkles, FileBarChart } from 'lucide-react';
 import type { Client, ClientPlanItem } from '../../types';
-import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures, setPortalLimits, PORTAL_ROLES, getPortalWebhook, WEBHOOK_BASE, setPortalAutomations, generatePortalReport, type PortalRole } from '../../services/portal';
+import { PORTAL_URL, makePassword, setupPortal, setPortalTeam, BUSINESS_PIPELINES, PORTAL_FEATURE_OPTIONS, setPortalFeatures, setPortalLimits, PORTAL_ROLES, getPortalWebhook, WEBHOOK_BASE, setPortalAutomations, generatePortalReport, setPortalStageModel, type PortalRole } from '../../services/portal';
 
 /**
  * Give a client their own dashboard: phone number + a starter password.
@@ -133,6 +133,22 @@ export const ClientPortalTab: React.FC<{
     setBusy(false);
   };
 
+  // Save the chosen pipeline template AND turn on the new 5-stage system in one step.
+  const savePipeline = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await setupPortal(client.id, phone, '', true, bizType);
+      await setPortalStageModel(client.id, 'v2');
+      try { localStorage.setItem(`crm_stagev2_${client.id}`, 'v2'); } catch { /* ignore */ }
+      onUpdateClient({ ...client, portal: { enabled: r.portal.enabled, phone: r.portal.phone, since: client.portal?.since || new Date().toISOString(), businessType: bizType, features: client.portal?.features, team: client.portal?.team } });
+      onSyncNow();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save pipeline.');
+    }
+    setBusy(false);
+  };
+
   const toggleFeature = (id: string) => {
     if (id === 'leads') return; // Leads is always unlocked
     setFeatures((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
@@ -203,11 +219,12 @@ export const ClientPortalTab: React.FC<{
                 ))}
               </select>
               {on && bizType !== (client.portal?.businessType || 'general') && (
-                <button type="button" disabled={busy} onClick={() => save(true, false)} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => void savePipeline()} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold disabled:opacity-50">
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Save pipeline
                 </button>
               )}
             </div>
+            <p className="mt-2 text-xs text-text-muted">Saving the pipeline also turns on the new 5-stage board for this client. Ask them to refresh their portal to see it.</p>
           </div>
         </div>
       </div>
