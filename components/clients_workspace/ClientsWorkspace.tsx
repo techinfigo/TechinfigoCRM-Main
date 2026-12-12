@@ -146,8 +146,8 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     { id: 'followups', label: 'Follow-ups', Icon: ListChecks, ready: true },
     { id: 'team', label: 'Team', Icon: Users, ready: true },
     { id: 'sources', label: 'Lead Sources', Icon: Phone, ready: true },
-    { id: 'reports', label: 'Reports', Icon: BarChart3, ready: false },
-    { id: 'settings', label: 'Settings', Icon: SettingsIcon, ready: false },
+    { id: 'reports', label: 'Reports', Icon: BarChart3, ready: true },
+    { id: 'settings', label: 'Settings', Icon: SettingsIcon, ready: true },
   ];
 
   const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm';
@@ -228,6 +228,10 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
             <TeamScreen members={extras?.members || []} loading={loadingExtras} clientName={client.name} />
           ) : screen === 'sources' ? (
             <LeadSourcesScreen leads={clientLeads} custWord={custWord} />
+          ) : screen === 'reports' ? (
+            <ReportsScreen metrics={m} businessType={businessType} custWord={custWord} clientName={client.name} />
+          ) : screen === 'settings' ? (
+            <SettingsScreen client={client} businessType={businessType} stageV2={!!extras?.stageV2} membersCount={(extras?.members || []).length} customersCount={(extras?.customers || []).length} custWord={custWord} onSync={() => onSyncClient(client.id)} />
           ) : screen !== 'dashboard' ? (
             <ComingSoon label={menu.find((x) => x.id === screen)?.label || ''} client={client.name} />
           ) : (
@@ -660,6 +664,133 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string }> = ({ lead
         ))}
       </div>
       <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-4">Bar length = how many leads. The % is how many of that source&rsquo;s leads became {custWord.toLowerCase()}.</p>
+    </div>
+  );
+};
+
+// ---------------- business label helper ----------------
+function bizLabel(businessType?: string): string {
+  const map: Record<string, string> = { realestate: 'Real Estate', coaching: 'Coaching / Classes', clinic: 'Clinic / Hospital', salon: 'Salon / Spa', restaurant: 'Restaurant / Food', retail: 'Shop / Showroom', service: 'Service Business', general: 'General Business' };
+  const t = (businessType || 'general').toLowerCase();
+  return map[t] || (t.charAt(0).toUpperCase() + t.slice(1));
+}
+
+// ---------------- Reports screen (monthly summary, shareable) ----------------
+const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord: string; clientName: string }> = ({ metrics: m, businessType, custWord, clientName }) => {
+  const [copied, setCopied] = useState(false);
+  const monthLabel = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const bWord = bookingWord(businessType).many;
+
+  const shareText = useMemo(() => {
+    const lines = [
+      `📊 ${clientName} — ${monthLabel} Report`,
+      `(prepared by Techinfigo)`,
+      ``,
+      `• New leads this month: ${m.monthLeadsCount}`,
+      `• Total leads: ${m.total}`,
+      `• ${bWord} (upcoming): ${m.apptUpcoming}`,
+      `• ${custWord}: ${m.converted} converted`,
+      `• Business done this month: ₹${m.salesMonth.toLocaleString('en-IN')}`,
+      `• Conversion rate: ${m.convRate}%`,
+    ];
+    if (m.sources.length) {
+      lines.push(``, `Top lead sources:`);
+      m.sources.slice(0, 3).forEach((s, i) => lines.push(`${i + 1}. ${s.source} — ${s.count}`));
+    }
+    lines.push(``, `— Techinfigo · 95573 38487`);
+    return lines.join('\n');
+  }, [m, clientName, monthLabel, bWord, custWord]);
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(shareText); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* ignore */ }
+  };
+
+  const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border-t-4 border-[#fcb632] shadow-sm px-4 py-4';
+  return (
+    <div className="max-w-3xl mx-auto space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400">Monthly report</p>
+          <h2 className="text-lg font-black text-[#001d21] dark:text-[#faf6ed]">{monthLabel}</h2>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div className={card}><div className="text-2xl font-black text-[#001d21] dark:text-[#faf6ed]">{m.monthLeadsCount}</div><div className="text-[11px] font-bold mt-0.5">New leads this month</div></div>
+        <div className={card}><div className="text-2xl font-black text-[#001d21] dark:text-[#faf6ed]">{m.total}</div><div className="text-[11px] font-bold mt-0.5">Total leads</div></div>
+        <div className={card}><div className="text-2xl font-black text-[#001d21] dark:text-[#faf6ed]">{m.apptUpcoming}</div><div className="text-[11px] font-bold mt-0.5">{bWord} upcoming</div></div>
+        <div className={card}><div className="text-2xl font-black text-emerald-600">{m.converted}</div><div className="text-[11px] font-bold mt-0.5">{custWord} converted</div></div>
+        <div className={card}><div className="text-2xl font-black text-[#001d21] dark:text-[#faf6ed]">₹{m.salesMonth.toLocaleString('en-IN')}</div><div className="text-[11px] font-bold mt-0.5">Business this month</div></div>
+        <div className={card}><div className="text-2xl font-black text-[#fcb632]">{m.convRate}%</div><div className="text-[11px] font-bold mt-0.5">Conversion rate</div></div>
+      </div>
+
+      <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400">Ready to send to the client</p>
+          <button onClick={() => void copy()} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-[#001d21] text-[#faf6ed] dark:bg-[#fcb632] dark:text-[#001d21]">
+            <MessageCircle className="w-3.5 h-3.5" /> {copied ? 'Copied ✓' : 'Copy for WhatsApp'}
+          </button>
+        </div>
+        <pre className="whitespace-pre-wrap text-xs text-[#001d21] dark:text-[#faf6ed] font-sans leading-relaxed">{shareText}</pre>
+      </div>
+      <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center">These numbers are live from this client&rsquo;s leads. Copy and send it on WhatsApp, or paste into a report.</p>
+    </div>
+  );
+};
+
+// ---------------- Settings screen (read-only client overview + sync) ----------------
+const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: boolean; membersCount: number; customersCount: number; custWord: string; onSync: () => void }> = ({ client, businessType, stageV2, membersCount, customersCount, custWord, onSync }) => {
+  const [syncing, setSyncing] = useState(false);
+  const [synced, setSynced] = useState(false);
+  const features = client.portal?.features || [];
+  const doSync = () => { setSyncing(true); onSync(); setTimeout(() => { setSyncing(false); setSynced(true); setTimeout(() => setSynced(false), 2500); }, 900); };
+
+  const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+    <div className="flex items-center justify-between gap-3 py-3 border-b border-black/5 dark:border-white/5 last:border-0">
+      <span className="text-xs font-bold text-[#5b7175] dark:text-slate-400">{label}</span>
+      <span className="text-sm font-semibold text-[#001d21] dark:text-[#faf6ed] text-right">{children}</span>
+    </div>
+  );
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-5">
+      <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-5">
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="text-lg font-black text-[#001d21] dark:text-[#faf6ed]">{client.name}</h2>
+          <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full ${client.portal?.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-black/5 dark:bg-white/10 text-[#5b7175]'}`}>{client.portal?.enabled ? 'Portal ON' : 'Portal OFF'}</span>
+        </div>
+        <div className="mt-2">
+          <Row label="Business type">{bizLabel(businessType)}</Row>
+          <Row label="5-stage board">{stageV2 ? <span className="text-emerald-600">On</span> : <span className="text-[#5b7175]">Off (old stages)</span>}</Row>
+          <Row label="Portal login (phone)">{client.portal?.phone || '—'}</Row>
+          <Row label="Team members">{membersCount}</Row>
+          <Row label={`${custWord} so far`}>{customersCount}</Row>
+          <Row label="Portal link">techinfigo.com/portal</Row>
+        </div>
+      </div>
+
+      <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-5">
+        <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">Features turned on</p>
+        {features.length === 0 ? (
+          <p className="text-sm text-[#5b7175] dark:text-slate-500">No extra features turned on yet.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {features.map((f) => <span key={f} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#fcb632]/15 text-[#8a6410] dark:text-[#fcb632]">{f}</span>)}
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
+        <div>
+          <p className="text-sm font-bold text-[#001d21] dark:text-[#faf6ed]">Push latest data to the portal</p>
+          <p className="text-[11px] text-[#5b7175] dark:text-slate-400">Updates what the client sees in their portal right now.</p>
+        </div>
+        <button onClick={doSync} disabled={syncing} className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg bg-[#001d21] text-[#faf6ed] dark:bg-[#fcb632] dark:text-[#001d21] disabled:opacity-60">
+          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} /> {synced ? 'Synced ✓' : syncing ? 'Syncing…' : 'Sync now'}
+        </button>
+      </div>
+
+      <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center">To change the business type, stages, team or features, open this client&rsquo;s <b>Client CRM</b> tab in the main CRM.</p>
     </div>
   );
 };
