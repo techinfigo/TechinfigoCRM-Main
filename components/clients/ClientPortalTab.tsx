@@ -218,13 +218,14 @@ export const ClientPortalTab: React.FC<{
                   <option key={b.id} value={b.id}>{b.label}</option>
                 ))}
               </select>
-              {on && bizType !== (client.portal?.businessType || 'general') && (
+              {on && (
                 <button type="button" disabled={busy} onClick={() => void savePipeline()} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold disabled:opacity-50">
-                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Save pipeline
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                  {bizType !== (client.portal?.businessType || 'general') ? 'Save pipeline' : 'Apply 5-stage board'}
                 </button>
               )}
             </div>
-            <p className="mt-2 text-xs text-text-muted">Saving the pipeline also turns on the new 5-stage board for this client. Ask them to refresh their portal to see it.</p>
+            <p className="mt-2 text-xs text-text-muted">This sets the business type <b>and</b> turns on the new 5-stage board for this client. If the portal still shows the old stages (Enquiry / Negotiation / Booked), click this once, then ask the client to refresh their portal.</p>
           </div>
         </div>
       </div>
