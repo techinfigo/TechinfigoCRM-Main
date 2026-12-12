@@ -118,6 +118,16 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     const newToday = leads.filter((l) => (l.dateAdded || '').slice(0, 10) === tKey).length;
     const convRate = leads.length ? Math.round((converted.length / leads.length) * 100) : 0;
 
+    // Phase 8a: conversion funnel (cumulative — reached this stage or beyond, by current stage).
+    const rankOf = (l: Lead) => { const s = stage(l); return s === 'converted' ? 3 : s === 'interested' ? 2 : s === 'contacted' ? 1 : s === 'lost' ? -1 : 0; };
+    const funnel = {
+      total: leads.length,
+      contacted: leads.filter((l) => rankOf(l) >= 1).length,
+      visit: leads.filter((l) => rankOf(l) >= 2).length,
+      booked: leads.filter((l) => rankOf(l) >= 3).length,
+      lost: leads.filter((l) => stage(l) === 'lost').length,
+    };
+
     // Sales & customers come from the portal (money lives there).
     const purchasesThisMonth = (extras?.customers || []).flatMap((c) => c.purchases || []).filter((p) => (p.date || '').slice(0, 7) === mKey);
     const salesMonth = purchasesThisMonth.reduce((t, p) => t + (p.amount || 0), 0);
@@ -135,7 +145,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     const overdueFu = leads.filter((l) => { const d = (l.nextFollowUpDateTime || '').slice(0, 10); return d && d < tKey; }).length;
     if (overdueFu > 0) alerts.push(`${overdueFu} follow-up${overdueFu === 1 ? '' : 's'} overdue`);
 
-    return { total: leads.length, newToday, callPending, followToday, apptToday, apptUpcoming, notVisited, monthLeadsCount: monthLeads.length, converted: converted.length, convRate, salesMonth, customersCount, sources, alerts };
+    return { total: leads.length, newToday, callPending, followToday, apptToday, apptUpcoming, notVisited, monthLeadsCount: monthLeads.length, converted: converted.length, convRate, salesMonth, customersCount, sources, alerts, funnel };
   }, [clientLeads, extras, businessType]);
 
   const [stageBusy, setStageBusy] = useState<string | null>(null);
@@ -318,6 +328,14 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
                 </div>
               </div>
 
+              {/* Conversion funnel */}
+              <div>
+                <p className={seclbl}>Conversion funnel</p>
+                <div className={`${card} p-4`}>
+                  <Funnel m={m} businessType={businessType} custWord={custWord} />
+                </div>
+              </div>
+
               <div className="grid md:grid-cols-2 gap-4">
                 {/* Lead sources */}
                 <div className={`${card} p-4`}>
@@ -381,7 +399,7 @@ const EmptyState: React.FC<{ title: string; sub: string }> = ({ title, sub }) =>
 );
 
 // ---------------- Leads screen: 6 cards + 5-stage board + stage change ----------------
-type Metrics = { total: number; newToday: number; callPending: number; followToday: number; apptToday: number; apptUpcoming: number; notVisited: number; monthLeadsCount: number; converted: number; convRate: number; salesMonth: number; customersCount: number; sources: { source: string; count: number }[]; alerts: string[] };
+type Metrics = { total: number; newToday: number; callPending: number; followToday: number; apptToday: number; apptUpcoming: number; notVisited: number; monthLeadsCount: number; converted: number; convRate: number; salesMonth: number; customersCount: number; sources: { source: string; count: number }[]; alerts: string[]; funnel: { total: number; contacted: number; visit: number; booked: number; lost: number } };
 
 const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: string; metrics: Metrics; onChangeStage: (l: Lead, to: ClientStageId, extra?: { reason?: string; convert?: { amount: number; date: string; item?: string } }) => void; busyId: string | null }> = ({ leads, businessType, custWord, metrics, onChangeStage, busyId }) => {
   const [convertFor, setConvertFor] = useState<Lead | null>(null);
@@ -729,6 +747,44 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string }> = ({ lead
         ))}
       </div>
       <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-4">Bar length = how many leads. The % is how many of that source&rsquo;s leads became {custWord.toLowerCase()}.</p>
+    </div>
+  );
+};
+
+// ---------------- Conversion funnel ----------------
+const Funnel: React.FC<{ m: Metrics; businessType: string; custWord: string }> = ({ m, businessType, custWord }) => {
+  const f = m.funnel;
+  const visitLabel = bookingWord(businessType).many;
+  const bookedLabel = clientStageLabel(businessType, 'converted');
+  const steps = [
+    { label: 'All leads', n: f.total },
+    { label: 'Contacted', n: f.contacted },
+    { label: visitLabel, n: f.visit },
+    { label: bookedLabel, n: f.booked },
+  ];
+  if (f.total === 0) return <p className="text-sm text-[#5b7175] dark:text-slate-400">No leads yet. The funnel shows how leads move from New → {bookedLabel}.</p>;
+  return (
+    <div className="space-y-2.5">
+      {steps.map((s, i) => {
+        const pct = f.total ? Math.round((s.n / f.total) * 100) : 0;
+        const prev = i > 0 ? steps[i - 1].n : s.n;
+        const drop = i > 0 && prev > 0 ? Math.round(((prev - s.n) / prev) * 100) : 0;
+        return (
+          <div key={s.label}>
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="font-bold text-[#001d21] dark:text-[#faf6ed]">{s.label}</span>
+              <span className="text-[#5b7175] dark:text-slate-400">{s.n} <span className="opacity-60">· {pct}%</span>{i > 0 && drop > 0 && <span className="text-[#ef4444] ml-1">↓{drop}%</span>}</span>
+            </div>
+            <div className="h-3 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+              <div className={`h-full rounded-full ${i === steps.length - 1 ? 'bg-emerald-500' : 'bg-[#fcb632]'}`} style={{ width: `${Math.max(3, pct)}%` }} />
+            </div>
+          </div>
+        );
+      })}
+      <div className="flex items-center justify-between pt-1 text-xs">
+        <span className="text-[#5b7175] dark:text-slate-400">Overall conversion: <b className="text-[#001d21] dark:text-[#faf6ed]">{m.convRate}%</b></span>
+        {f.lost > 0 && <span className="text-[#5b7175] dark:text-slate-400">Lost: <b className="text-[#b42121] dark:text-[#ffc9c9]">{f.lost}</b></span>}
+      </div>
     </div>
   );
 };
