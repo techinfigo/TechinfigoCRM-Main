@@ -51,6 +51,7 @@ interface Props {
   onToggleTheme: () => void;
   onUpdateLead: (lead: Lead) => void;        // update a client lead locally after a stage change
   onSyncClient: (clientId: string) => void;  // push the client's latest data to the portal
+  onAddLead: (data: { clientId: string; name: string; phone: string; source: string }) => void; // quick-add a lead
 }
 
 // internal stage id of a client lead (default 'new' when unset).
@@ -59,8 +60,11 @@ const stageIdOf = (l: Lead): ClientStageId => {
   return (CLIENT_STAGE_IDS as readonly string[]).includes(s) ? (s as ClientStageId) : 'new';
 };
 
-export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, selectedClientId, onSelectClient, onBackToAgency, theme, onToggleTheme, onUpdateLead, onSyncClient }) => {
+export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, selectedClientId, onSelectClient, onBackToAgency, theme, onToggleTheme, onUpdateLead, onSyncClient, onAddLead }) => {
   const [screen, setScreen] = useState<Screen>('dashboard');
+  const [query, setQuery] = useState('');
+  const [bellOpen, setBellOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [extras, setExtras] = useState<ClientExtras | null>(null);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
@@ -154,6 +158,12 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
   const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border-l-4 border-[#fcb632] shadow-sm px-4 py-3 text-center';
   const seclbl = 'text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-2';
 
+  // Module (f): search filter across the current list.
+  const q = query.trim().toLowerCase();
+  const shownLeads = q ? clientLeads.filter((l) => (l.name || '').toLowerCase().includes(q) || (l.phone || '').toLowerCase().includes(q) || (l.source || '').toLowerCase().includes(q)) : clientLeads;
+  const shownCustomers = q ? (extras?.customers || []).filter((c) => (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q)) : (extras?.customers || []);
+  const searchable = ['leads', 'customers', 'bookings', 'followups'].includes(screen);
+
   return (
     <div className="fixed inset-0 z-40 flex font-sans bg-[#f1efe6] dark:bg-[#001418] text-[#001d21] dark:text-[#faf6ed]">
       {/* Left rail */}
@@ -182,8 +192,46 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
         {/* Teal band */}
         <div className="bg-[#001d21] text-[#faf6ed] px-4 md:px-6 py-3 flex items-center gap-3 rounded-b-2xl">
           <span className="text-[11px] md:text-xs font-extrabold tracking-wide text-[#fcb632]">⬢ CLIENTS WORKSPACE</span>
-          <span className="hidden sm:block text-xs text-[#faf6ed]/55 font-semibold truncate">· {bandName}{!isAll && businessType ? ` · ${businessType}` : ''}</span>
+          <span className="hidden lg:block text-xs text-[#faf6ed]/55 font-semibold truncate">· {bandName}{!isAll && businessType ? ` · ${businessType}` : ''}</span>
+
+          {/* Search (on list screens, one client selected) */}
+          {!isAll && client && searchable && (
+            <div className="relative ml-2 hidden sm:block">
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, phone…"
+                className="w-40 md:w-56 text-xs font-semibold rounded-lg bg-white/10 border border-white/15 placeholder-[#faf6ed]/40 text-[#faf6ed] pl-3 pr-7 h-9 focus:outline-none focus:bg-white/15" />
+              {query && <button onClick={() => setQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#faf6ed]/60 text-sm">×</button>}
+            </div>
+          )}
+
           <div className="ml-auto flex items-center gap-2">
+            {/* Quick-add lead */}
+            {!isAll && client && (
+              <button onClick={() => setAddOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 h-9 rounded-lg bg-[#fcb632] text-[#001d21] hover:brightness-105">
+                <span className="text-base leading-none">+</span><span className="hidden md:block">Add lead</span>
+              </button>
+            )}
+            {/* Notifications bell */}
+            {!isAll && client && (
+              <div className="relative">
+                <button onClick={() => setBellOpen((v) => !v)} title="Alerts" className="relative grid place-items-center w-9 h-9 rounded-lg bg-white/10 border border-white/15 hover:bg-white/15">
+                  <AlertTriangle className="w-4 h-4" />
+                  {m.alerts.length > 0 && <span className="absolute -top-1 -right-1 grid place-items-center min-w-[16px] h-4 px-1 rounded-full bg-[#ef4444] text-white text-[9px] font-black">{m.alerts.length}</span>}
+                </button>
+                {bellOpen && (
+                  <div className="absolute right-0 mt-1 w-64 bg-white dark:bg-[#002a2f] text-[#001d21] dark:text-[#faf6ed] rounded-xl shadow-2xl border border-black/10 dark:border-white/10 z-50 p-2">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 px-2 py-1">Needs attention</p>
+                    {m.alerts.length === 0 ? (
+                      <p className="px-2 py-3 text-sm text-[#5b7175] dark:text-slate-400">All clear 👍 Nothing pending.</p>
+                    ) : m.alerts.map((a, i) => (
+                      <button key={i} onClick={() => { setBellOpen(false); if (/contact|call/i.test(a)) setScreen('leads'); else if (/appointment|visit/i.test(a)) setScreen('bookings'); else setScreen('followups'); }}
+                        className="w-full text-left flex items-start gap-2 px-2 py-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-sm">
+                        <span className="mt-0.5 w-1.5 h-1.5 rounded-full bg-[#ef4444] shrink-0" /> <span>{a}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {/* client switcher */}
             <div className="relative">
               <button onClick={() => setPickOpen((v) => !v)} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 h-9 rounded-lg bg-white/10 border border-white/15 hover:bg-white/15">
@@ -217,13 +265,13 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           ) : !client ? (
             <EmptyState title="Pick a client" sub="Choose a client from the switcher above to see their CRM." />
           ) : screen === 'leads' ? (
-            <LeadsScreen leads={clientLeads} businessType={businessType} custWord={custWord} metrics={m} onChangeStage={changeStage} busyId={stageBusy} />
+            <LeadsScreen leads={shownLeads} businessType={businessType} custWord={custWord} metrics={m} onChangeStage={changeStage} busyId={stageBusy} />
           ) : screen === 'customers' ? (
-            <CustomersScreen customers={extras?.customers || []} custWord={custWord} loading={loadingExtras} />
+            <CustomersScreen customers={shownCustomers} custWord={custWord} loading={loadingExtras} />
           ) : screen === 'bookings' ? (
-            <BookingsScreen leads={clientLeads} businessType={businessType} />
+            <BookingsScreen leads={shownLeads} businessType={businessType} />
           ) : screen === 'followups' ? (
-            <FollowupsScreen leads={clientLeads} />
+            <FollowupsScreen leads={shownLeads} />
           ) : screen === 'team' ? (
             <TeamScreen members={extras?.members || []} loading={loadingExtras} clientName={client.name} />
           ) : screen === 'sources' ? (
@@ -292,6 +340,11 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           )}
         </main>
       </div>
+
+      {/* Quick-add lead modal */}
+      {addOpen && client && (
+        <QuickAddLead clientName={client.name} onCancel={() => setAddOpen(false)} onSave={(d) => { onAddLead({ clientId: client.id, ...d }); setAddOpen(false); setScreen('leads'); }} />
+      )}
     </div>
   );
 };
@@ -664,6 +717,35 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string }> = ({ lead
         ))}
       </div>
       <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-4">Bar length = how many leads. The % is how many of that source&rsquo;s leads became {custWord.toLowerCase()}.</p>
+    </div>
+  );
+};
+
+// ---------------- Quick-add lead modal ----------------
+const QuickAddLead: React.FC<{ clientName: string; onCancel: () => void; onSave: (d: { name: string; phone: string; source: string }) => void }> = ({ clientName, onCancel, onSave }) => {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [source, setSource] = useState('Walk-in');
+  const sources = ['Walk-in', 'Phone call', 'WhatsApp', 'Reference', 'Google', 'Facebook/Instagram', 'Other'];
+  const field = 'w-full rounded-xl border-2 border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-3 py-2.5 text-sm text-[#001d21] dark:text-[#faf6ed]';
+  return (
+    <div className="fixed inset-0 z-[70] grid place-items-center bg-black/50 p-4" onClick={onCancel}>
+      <div className="w-full max-w-sm rounded-2xl bg-[#faf6ed] dark:bg-[#002a2f] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-base font-black text-[#001d21] dark:text-[#faf6ed]">Add a new lead</h3>
+        <p className="text-xs text-[#5b7175] dark:text-slate-400 mb-3">For {clientName}. It syncs to their portal.</p>
+        <div className="grid gap-3">
+          <label className="grid gap-1"><span className="text-xs font-bold text-[#5b7175] dark:text-slate-400">Name <span className="text-[#ef4444]">*</span></span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Customer name" className={field} autoFocus /></label>
+          <label className="grid gap-1"><span className="text-xs font-bold text-[#5b7175] dark:text-slate-400">Phone</span>
+            <input value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^0-9+ ]/g, ''))} inputMode="tel" placeholder="Mobile number" className={field} /></label>
+          <label className="grid gap-1"><span className="text-xs font-bold text-[#5b7175] dark:text-slate-400">Source</span>
+            <select value={source} onChange={(e) => setSource(e.target.value)} className={field}>{sources.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+        </div>
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <button onClick={onCancel} className="text-sm font-semibold text-[#5b7175] dark:text-slate-400 px-3 py-2">Cancel</button>
+          <button disabled={!name.trim()} onClick={() => onSave({ name: name.trim(), phone: phone.trim(), source })} className="text-sm font-bold rounded-xl bg-[#001d21] text-[#faf6ed] dark:bg-[#fcb632] dark:text-[#001d21] px-4 py-2 disabled:opacity-40">Add lead</button>
+        </div>
+      </div>
     </div>
   );
 };

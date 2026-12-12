@@ -3065,6 +3065,23 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
         onToggleTheme={toggleTheme}
         onUpdateLead={(lead) => setLeads(leads.map((l) => (l.id === lead.id ? lead : l)), { type: 'update', payload: { old: leads.find((l) => l.id === lead.id), new: lead }, description: `Client lead stage changed` })}
         onSyncClient={(cid) => portalSyncNow(cid)}
+        onAddLead={(data) => {
+          const newLead: Lead = {
+            id: `lead-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: data.name,
+            email: "",
+            phone: data.phone || undefined,
+            clientId: data.clientId,
+            source: data.source || "Added in CRM",
+            status: "New Lead",
+            clientStage: "new",
+            dateAdded: new Date().toISOString(),
+            leadType: "General",
+          };
+          setLeads([newLead, ...leads], { type: 'create', payload: newLead, description: `Added lead ${newLead.name}` });
+          logActivity({ actionType: "CREATE_LEAD", entityType: "Lead", entityId: newLead.id, entityName: newLead.name, details: `Added lead "${newLead.name}" (clients workspace)` });
+          portalSyncNow(data.clientId);
+        }}
       />
     );
   }
