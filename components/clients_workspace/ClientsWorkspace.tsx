@@ -125,8 +125,8 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
 
   const menu: { id: Screen; label: string; Icon: React.ElementType; ready: boolean }[] = [
     { id: 'dashboard', label: 'Dashboard', Icon: Home, ready: true },
-    { id: 'leads', label: 'Leads', Icon: Target, ready: false },
-    { id: 'customers', label: custWord, Icon: Users, ready: false },
+    { id: 'leads', label: 'Leads', Icon: Target, ready: true },
+    { id: 'customers', label: custWord, Icon: Users, ready: true },
     { id: 'bookings', label: 'Bookings', Icon: Calendar, ready: false },
     { id: 'followups', label: 'Follow-ups', Icon: ListChecks, ready: false },
     { id: 'team', label: 'Team', Icon: Users, ready: false },
@@ -195,8 +195,10 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
 
         {/* Content */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
-          {isAll ? (
+          {isAll && screen === 'dashboard' ? (
             <AllClientsLanding clients={portalClients} clientLeads={clientLeads} onSelectClient={onSelectClient} custWordFor={customerWord} />
+          ) : isAll ? (
+            <EmptyState title="Pick one client" sub={`Choose a client from the switcher above to see their ${menu.find((x) => x.id === screen)?.label || 'data'}. "All clients" shows the overview on the Dashboard.`} />
           ) : !client ? (
             <EmptyState title="Pick a client" sub="Choose a client from the switcher above to see their CRM." />
           ) : screen === 'leads' ? (
