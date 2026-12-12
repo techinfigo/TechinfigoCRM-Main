@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { 
     AppSettings, TeamMember, RoleDefinition, FeatureKey, PermissionAction, 
-    IntegrationPlatform, ActivityLogItem, SettingsSection, ApiKey, Webhook, EmailTemplate, CustomField
+    IntegrationPlatform, ActivityLogItem, SettingsSection, ApiKey, Webhook, EmailTemplate, CustomField, Client
 } from '../../types';
 import { SettingsSidebar } from '@/components/settings/SettingsSidebar';
 import { PlaceholderSettingsView } from '@/components/settings/PlaceholderSettingsView';
@@ -67,7 +67,11 @@ interface SettingsViewProps {
   onImportData: (fileContent: string) => void;
   cloudSyncOn?: boolean; // Step 11C
   onSimulateIncomingLead: (source: string) => void;
-  
+  // Phase 2c — Feature rollout (manage client features across all clients).
+  clients?: Client[];
+  onUpdateClient?: (client: Client) => void;
+  onLogActivity?: (entry: { actionType: string; entityType: string; entityName?: string; entityId?: string; details: string }) => void;
+
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
   onClose: () => void;
 }
@@ -133,7 +137,7 @@ export const SettingsView: React.FC<SettingsViewProps> = (props) => {
         return <DataExportSettingsView hasPermission={hasPermission} onRepairStorage={props.onRepairStorage} onExportData={props.onExportData} onImportData={props.onImportData} cloudSyncOn={props.cloudSyncOn} />;
 
       case 'clientCrm':
-        return <ClientCrmSettingsView hasPermission={hasPermission} />;
+        return <ClientCrmSettingsView hasPermission={hasPermission} clients={props.clients || []} onUpdateClient={props.onUpdateClient} onLogActivity={props.onLogActivity} />;
 
       case 'security':
         return <SecuritySettingsView appSettings={props.appSettings} onSaveSettings={props.onSaveSettings} currentUser={props.currentUser} hasPermission={hasPermission} />;

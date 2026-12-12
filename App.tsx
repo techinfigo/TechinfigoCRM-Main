@@ -3004,6 +3004,9 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             teamMembers={teamMembers}
             roleDefinitions={roleDefinitions}
             appSettings={appSettings}
+            clients={clients}
+            onUpdateClient={(c) => setClients(clients.map((x) => (x.id === c.id ? c : x)), { type: "update", payload: { old: clients.find((x) => x.id === c.id), new: c }, description: `Updated ${c.name} features` })}
+            onLogActivity={logActivity}
             integrationPlatforms={[]}
             activityHistory={[]}
             apiKeys={[]}

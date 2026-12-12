@@ -1,12 +1,16 @@
 import React from 'react';
 import { SettingsSectionCard } from '../SettingsSectionCard';
-import { FeatureKey, PermissionAction } from '../../../types';
+import { FeatureKey, PermissionAction, Client } from '../../../types';
 import { ClientCrmStep1Card } from './ClientCrmStep1Card';
 import { ClientStagesCard } from './ClientStagesCard';
 import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
+import { FeatureRolloutCard } from './FeatureRolloutCard';
 
 interface ClientCrmSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
+  clients?: Client[];
+  onUpdateClient?: (client: Client) => void;
+  onLogActivity?: (entry: { actionType: string; entityType: string; entityName?: string; entityId?: string; details: string }) => void;
 }
 
 /**
@@ -24,13 +28,16 @@ const BUSINESS_TYPES: { type: string; category: string; stages: string[]; custom
   { type: 'Coaching / Education', category: 'Service', stages: ['New Enquiry', 'Contacted', 'Demo Scheduled', 'Admission Done', 'Lost'], customers: 'Clients' },
 ];
 
-export const ClientCrmSettingsView: React.FC<ClientCrmSettingsViewProps> = ({ hasPermission }) => {
+export const ClientCrmSettingsView: React.FC<ClientCrmSettingsViewProps> = ({ hasPermission, clients = [], onUpdateClient, onLogActivity }) => {
   const canManageData = hasPermission('adminData', 'canManage');
 
   return (
     <div className="space-y-6">
       {/* 1. Agency / Clients switch (was "Step 1") */}
       <ClientCrmStep1Card canManageData={canManageData} />
+
+      {/* Feature rollout — turn features on/off across clients */}
+      <FeatureRolloutCard clients={clients} onUpdateClient={onUpdateClient} onLogActivity={onLogActivity} />
 
       {/* 2. Business types and labels (read-only reference) */}
       <SettingsSectionCard
