@@ -22,6 +22,21 @@ function customerWord(businessType?: string): string {
   return 'Customers';
 }
 
+// Booking vocabulary by business type (clinic → appointment, real estate → site visit, coaching → demo).
+function bookingWord(businessType?: string): { one: string; many: string } {
+  const t = (businessType || 'general').toLowerCase();
+  if (t === 'realestate') return { one: 'Site visit', many: 'Site visits' };
+  if (t === 'coaching') return { one: 'Demo', many: 'Demos' };
+  if (MEDICAL.includes(t)) return { one: 'Appointment', many: 'Appointments' };
+  return { one: 'Booking', many: 'Bookings' };
+}
+function bookingDateKey(businessType?: string): string {
+  const t = (businessType || 'general').toLowerCase();
+  if (t === 'realestate') return 'sitevisit';
+  if (t === 'coaching') return 'demo';
+  return 'appointment';
+}
+
 const todayKey = () => new Date().toISOString().slice(0, 10);
 const monthKey = () => new Date().toISOString().slice(0, 7);
 const inr = (n: number) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
@@ -127,8 +142,8 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     { id: 'dashboard', label: 'Dashboard', Icon: Home, ready: true },
     { id: 'leads', label: 'Leads', Icon: Target, ready: true },
     { id: 'customers', label: custWord, Icon: Users, ready: true },
-    { id: 'bookings', label: 'Bookings', Icon: Calendar, ready: false },
-    { id: 'followups', label: 'Follow-ups', Icon: ListChecks, ready: false },
+    { id: 'bookings', label: bookingWord(businessType).many, Icon: Calendar, ready: true },
+    { id: 'followups', label: 'Follow-ups', Icon: ListChecks, ready: true },
     { id: 'team', label: 'Team', Icon: Users, ready: false },
     { id: 'sources', label: 'Lead Sources', Icon: Phone, ready: false },
     { id: 'reports', label: 'Reports', Icon: BarChart3, ready: false },
@@ -205,6 +220,10 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
             <LeadsScreen leads={clientLeads} businessType={businessType} custWord={custWord} metrics={m} onChangeStage={changeStage} busyId={stageBusy} />
           ) : screen === 'customers' ? (
             <CustomersScreen customers={extras?.customers || []} custWord={custWord} loading={loadingExtras} />
+          ) : screen === 'bookings' ? (
+            <BookingsScreen leads={clientLeads} businessType={businessType} />
+          ) : screen === 'followups' ? (
+            <FollowupsScreen leads={clientLeads} />
           ) : screen !== 'dashboard' ? (
             <ComingSoon label={menu.find((x) => x.id === screen)?.label || ''} client={client.name} />
           ) : (
@@ -424,6 +443,133 @@ const CustomersScreen: React.FC<{ customers: ClientCustomer[]; custWord: string;
             </div>
           ))}
         </div>
+      )}
+    </div>
+  );
+};
+
+// ---------------- shared contact buttons ----------------
+const ContactBtns: React.FC<{ phone?: string }> = ({ phone }) => {
+  if (!phone) return <span className="text-[11px] text-[#5b7175] dark:text-slate-500">No phone</span>;
+  const wa = (phone || '').replace(/\D/g, '').slice(-10);
+  return (
+    <div className="flex items-center gap-1.5 shrink-0">
+      <a href={`tel:${phone}`} className="grid place-items-center w-8 h-8 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-4 h-4" /></a>
+      <a href={`https://wa.me/91${wa}`} target="_blank" rel="noopener" className="grid place-items-center w-8 h-8 rounded-lg bg-[#25D366]/15" title="WhatsApp"><MessageCircle className="w-4 h-4 text-emerald-600" /></a>
+    </div>
+  );
+};
+
+const niceDate = (d: string) => { try { return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); } catch { return d; } };
+const niceWhen = (iso: string) => { try { const dt = new Date(iso); return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + dt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); } catch { return iso; } };
+
+// ---------------- Bookings screen (appointments / site visits / demos) ----------------
+const BookingsScreen: React.FC<{ leads: Lead[]; businessType: string }> = ({ leads, businessType }) => {
+  const key = bookingDateKey(businessType);
+  const word = bookingWord(businessType);
+  const tKey = todayKey();
+  const booked = leads
+    .map((l) => ({ l, date: (l.details?.[key] || '').slice(0, 10), raw: l.details?.[key] || '' }))
+    .filter((x) => !!x.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const isConv = (l: Lead) => (l.clientStage || '').toLowerCase() === 'converted';
+  const today = booked.filter((x) => x.date === tKey && !isConv(x.l));
+  const upcoming = booked.filter((x) => x.date > tKey && !isConv(x.l));
+  const missed = booked.filter((x) => x.date < tKey && !isConv(x.l));
+  const done = booked.filter((x) => isConv(x.l));
+
+  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border-t-4 border-[#fcb632] shadow-sm px-3 py-3 text-center';
+  const Row: React.FC<{ x: { l: Lead; date: string } }> = ({ x }) => (
+    <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm px-3.5 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{x.l.name}</div>
+        <div className="text-[11px] text-[#5b7175] dark:text-slate-400 truncate">{x.l.source || '—'}{x.l.phone ? ` · ${x.l.phone}` : ''}</div>
+      </div>
+      <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#fcb632]/15 text-[#8a6410] dark:text-[#fcb632] shrink-0">{niceDate(x.date)}</span>
+      <ContactBtns phone={x.l.phone} />
+    </div>
+  );
+  const Section: React.FC<{ title: string; items: { l: Lead; date: string }[]; danger?: boolean; empty: string }> = ({ title, items, danger, empty }) => (
+    <div>
+      <p className={`text-[11px] font-extrabold uppercase tracking-wide mb-2 ${danger ? 'text-[#b42121] dark:text-[#ffc9c9]' : 'text-[#5b7175] dark:text-slate-400'}`}>{title} · {items.length}</p>
+      {items.length === 0 ? <p className="text-sm text-[#5b7175] dark:text-slate-500 pb-1">{empty}</p> : <div className="space-y-2">{items.map((x) => <Row key={x.l.id} x={x} />)}</div>}
+    </div>
+  );
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-5">
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className={kpi}><div className="text-xl font-black text-[#001d21] dark:text-[#faf6ed]">{today.length}</div><div className="text-[10px] font-bold mt-0.5">Today</div></div>
+        <div className={kpi}><div className="text-xl font-black text-[#001d21] dark:text-[#faf6ed]">{upcoming.length}</div><div className="text-[10px] font-bold mt-0.5">Upcoming</div></div>
+        <div className={kpi}><div className={`text-xl font-black ${missed.length ? 'text-[#ef4444]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{missed.length}</div><div className="text-[10px] font-bold mt-0.5">Missed</div></div>
+      </div>
+      {booked.length === 0 ? (
+        <EmptyState title={`No ${word.many.toLowerCase()} yet`} sub={`When a lead gets ${word.one.toLowerCase()} date (set in the portal or by you), it shows here grouped by day.`} />
+      ) : (
+        <>
+          <Section title={`Today's ${word.many.toLowerCase()}`} items={today} empty={`No ${word.many.toLowerCase()} today.`} />
+          <Section title="Missed — call back" items={missed} danger empty="Nothing missed. 👍" />
+          <Section title="Upcoming" items={upcoming} empty="Nothing scheduled ahead." />
+          <Section title="Completed" items={done} empty="None completed yet." />
+        </>
+      )}
+    </div>
+  );
+};
+
+// ---------------- Follow-ups & Tasks screen ----------------
+const FollowupsScreen: React.FC<{ leads: Lead[] }> = ({ leads }) => {
+  const tKey = todayKey();
+  const items = leads
+    .filter((l) => !!l.nextFollowUpDateTime)
+    .map((l) => ({ l, when: l.nextFollowUpDateTime as string, day: (l.nextFollowUpDateTime as string).slice(0, 10) }))
+    .sort((a, b) => a.when.localeCompare(b.when));
+
+  const lastNote = (l: Lead) => {
+    const h = l.followUpHistory || [];
+    return (h.length ? h[h.length - 1].note : '') || l.notes || '';
+  };
+  const overdue = items.filter((x) => x.day < tKey);
+  const today = items.filter((x) => x.day === tKey);
+  const upcoming = items.filter((x) => x.day > tKey);
+
+  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border-t-4 border-[#fcb632] shadow-sm px-3 py-3 text-center';
+  const Row: React.FC<{ x: { l: Lead; when: string } }> = ({ x }) => {
+    const note = lastNote(x.l);
+    return (
+      <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm px-3.5 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{x.l.name}</div>
+          <div className="text-[11px] text-[#5b7175] dark:text-slate-400 truncate">{note ? note : (x.l.source || '—')}</div>
+        </div>
+        <span className="text-[11px] font-semibold text-[#5b7175] dark:text-slate-400 shrink-0">{niceWhen(x.when)}</span>
+        <ContactBtns phone={x.l.phone} />
+      </div>
+    );
+  };
+  const Section: React.FC<{ title: string; items: { l: Lead; when: string }[]; danger?: boolean; empty: string }> = ({ title, items, danger, empty }) => (
+    <div>
+      <p className={`text-[11px] font-extrabold uppercase tracking-wide mb-2 ${danger ? 'text-[#b42121] dark:text-[#ffc9c9]' : 'text-[#5b7175] dark:text-slate-400'}`}>{title} · {items.length}</p>
+      {items.length === 0 ? <p className="text-sm text-[#5b7175] dark:text-slate-500 pb-1">{empty}</p> : <div className="space-y-2">{items.map((x) => <Row key={x.l.id} x={x} />)}</div>}
+    </div>
+  );
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-5">
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className={kpi}><div className={`text-xl font-black ${overdue.length ? 'text-[#ef4444]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{overdue.length}</div><div className="text-[10px] font-bold mt-0.5">Overdue</div></div>
+        <div className={kpi}><div className="text-xl font-black text-[#001d21] dark:text-[#faf6ed]">{today.length}</div><div className="text-[10px] font-bold mt-0.5">Today</div></div>
+        <div className={kpi}><div className="text-xl font-black text-[#001d21] dark:text-[#faf6ed]">{upcoming.length}</div><div className="text-[10px] font-bold mt-0.5">Upcoming</div></div>
+      </div>
+      {items.length === 0 ? (
+        <EmptyState title="No follow-ups scheduled" sub="When a lead has a next follow-up date (set in the portal or on the lead), it shows here as a to-do list." />
+      ) : (
+        <>
+          <Section title="Overdue — do first" items={overdue} danger empty="Nothing overdue. 👍" />
+          <Section title="Today" items={today} empty="Nothing due today." />
+          <Section title="Upcoming" items={upcoming} empty="Nothing ahead." />
+        </>
       )}
     </div>
   );
