@@ -13,7 +13,6 @@ import {
     BarChart3, Layers, ChevronDown, ExternalLink, Target, TrendingUp,
     Send, MessageSquare
 } from 'lucide-react';
-import { GoogleGenAI } from '@google/genai';
 import { mainSource } from '../../services/leadSources';
 import { safeFormatDate, safeFormatRelativeTime } from '@/utils';
 
@@ -37,7 +36,6 @@ interface LeadDetailViewProps {
   onUpdateStatus: (leadId: string, status: LeadStatus) => void;
   openPanel: (type: PanelType, props?: any) => void;
   onOpenProposalPanel: (proposal: Proposal) => void;
-  ai: GoogleGenAI | null;
   onUpdateLeadField: <K extends keyof Lead>(leadId: string, field: K, value: Lead[K]) => void;
   clients: Client[];
   onOpenProjectsDrawer: (config?: ProjectsDrawerConfig) => void;

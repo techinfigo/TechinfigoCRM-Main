@@ -3,8 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Lead, AuditRecord, TeamMember, D2CAuditSection } from '../../types';
-import { GoogleGenAI } from '@google/genai';
-import { Save, Sparkles, Send } from 'lucide-react';
+import { Save, Send } from 'lucide-react';
 import { AuditBuilder } from '../audits/AuditBuilder'; // Reusing the builder logic
 
 interface AuditFormModalProps {
@@ -15,11 +14,10 @@ interface AuditFormModalProps {
   lead: Lead;
   existingAuditRecord?: AuditRecord | null;
   currentUser: TeamMember;
-  onSetDirty: (isDirty: boolean) => void; 
-  ai: GoogleGenAI | null;
+  onSetDirty: (isDirty: boolean) => void;
 }
 
-export const AuditFormModal: React.FC<AuditFormModalProps> = ({ isOpen, onClose, onSave, lead, existingAuditRecord, currentUser, onSetDirty, ai }) => {
+export const AuditFormModal: React.FC<AuditFormModalProps> = ({ isOpen, onClose, onSave, lead, existingAuditRecord, currentUser, onSetDirty }) => {
   const saveRef = useRef<(() => void) | null>(null);
   
   // We delegate the UI to AuditBuilder, but we need to wrap it in the Modal structure 

@@ -7,7 +7,6 @@ import { Card } from '../../common/Card';
 import { Button } from '../../common/Button';
 import { Input, TextArea } from '../../common/Input';
 import { Modal } from '../../common/Modal';
-import { GoogleGenAI } from "@google/genai"; 
 import { HRDashboardContent } from '../../hr_module/HRDashboardContent';
 import Chart from 'chart.js/auto';
 import { PayrollView } from '../../hr_module/PayrollView';
@@ -46,7 +45,6 @@ interface HRModuleViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
   roleDefinitions: RoleDefinition[];
   appSettings: AppSettings; 
-  ai: GoogleGenAI | null; 
   payrollRecords: PayrollRecord[];
   onOpenOnboardingChecklistModal: (member: TeamMember) => void;
   onOpenExitChecklistModal: (member: TeamMember) => void;
@@ -63,8 +61,7 @@ type HRModuleTab =
   | 'payroll' 
   | 'performance' 
   | 'onboarding' 
-  | 'exit_management' 
-  | 'ai_hr_assistant' 
+  | 'exit_management'
   | 'documents';
 
 // Icons
@@ -142,33 +139,6 @@ export const HRModuleView: React.FC<HRModuleViewProps> = (props) => {
               return <ExitManagementView teamMembers={props.teamMembers} onOpenExitChecklistModal={props.onOpenExitChecklistModal} onOpenScheduleExitInterviewModal={props.onOpenScheduleExitInterviewModal} />;
           case 'documents':
               return <DocumentManagementView hrDocuments={props.hrDocuments} teamMembers={props.teamMembers} onSaveHRDocument={props.onSaveHRDocument} onOpenUploadHRDocumentModal={props.onOpenUploadHRDocumentModal} />;
-          case 'ai_hr_assistant':
-               return (
-                  <Card title="AI HR Assistant" className="bg-transparent shadow-none border-0 p-0">
-                      <div className="flex flex-col items-center justify-center p-12 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-slate-800 dark:to-slate-900 rounded-2xl border border-indigo-100 dark:border-slate-700 min-h-[400px]">
-                          <div className="p-4 bg-white dark:bg-slate-700 rounded-full shadow-lg mb-4">
-                              <MessageSquare className="w-8 h-8 text-indigo-500" />
-                          </div>
-                          <h3 className="text-2xl font-bold text-gray-800 dark:text-white mb-2">Ask HR Anything</h3>
-                          <p className="text-gray-600 dark:text-gray-300 text-center max-w-md mb-6">
-                              Need help with policies, drafting emails, or analyzing employee sentiment? 
-                              Your AI assistant is here to help.
-                          </p>
-                          <div className="w-full max-w-lg">
-                              <div className="relative">
-                                  <input 
-                                      type="text" 
-                                      placeholder="e.g., Draft an offer letter for a Senior React Developer..." 
-                                      className="w-full p-4 pr-12 rounded-xl border-2 border-indigo-100 dark:border-slate-600 focus:border-indigo-500 focus:ring-0 shadow-sm bg-white dark:bg-slate-800"
-                                  />
-                                  <button className="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
-                                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-                                  </button>
-                              </div>
-                          </div>
-                      </div>
-                  </Card>
-              );
           default:
               return null;
       }
@@ -204,7 +174,6 @@ export const HRModuleView: React.FC<HRModuleViewProps> = (props) => {
                         <TabButton id="onboarding" label="Onboarding" icon={<UserPlusIcon />} />
                         <TabButton id="exit_management" label="Offboarding" icon={<UserMinusIcon />} />
                         <TabButton id="documents" label="Documents" icon={<DocumentTextIcon />} />
-                        <TabButton id="ai_hr_assistant" label="AI Assistant" icon={<MessageSquare className="w-5 h-5 shrink-0" />} />
                     </>
                 )}
            </div>

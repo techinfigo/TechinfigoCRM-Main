@@ -3,7 +3,6 @@ import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Input, TextArea } from '../common/Input';
 import { EmailMessage, EmailAttachment, EmailTemplate } from '../../types'; 
-import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 import LoadingSpinner from '../LoadingSpinner';
 import { Card } from '../common/Card'; // Added Card import
 
@@ -15,7 +14,6 @@ interface EmailComposeModalProps {
   initialEmail?: Partial<EmailMessage>; 
   currentUserName: string;
   currentUserEmail: string;
-  ai: GoogleGenAI | null;
   onSetDirty: (isDirty: boolean) => void; 
   emailTemplates: EmailTemplate[];
 }
@@ -40,7 +38,7 @@ const LoadingSpinnerIcon: React.FC<LocalIconProps> = () => (<svg className="anim
 
 
 export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
-  isOpen, onClose, onSaveEmail, initialEmail, currentUserName, currentUserEmail, ai, onSetDirty, emailTemplates
+  isOpen, onClose, onSaveEmail, initialEmail, currentUserName, currentUserEmail, onSetDirty, emailTemplates
 }) => {
   const [to, setTo] = useState('');
   const [cc, setCc] = useState('');
@@ -239,49 +237,6 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
     }
   };
 
-  const handleAiAction = async (aiTask: 'draft_new' | 'improve_existing') => {
-    if (!ai) {
-      setAiError("AI service is not available. Check API key.");
-      return;
-    }
-    if (!aiPrompt.trim() && aiTask === 'draft_new') {
-      setAiError("Please enter a prompt for the AI to draft an email.");
-      return;
-    }
-    if (!body.trim() && aiTask === 'improve_existing') {
-      setAiError("There is no existing email body to improve.");
-      return;
-    }
-
-    setIsAiGenerating(true);
-    setAiError(null);
-
-    const systemInstruction = "You are an expert marketing assistant helping to draft professional and persuasive emails. Respond concisely and focus on email content only.";
-    let contentForAi = '';
-
-    if (aiTask === 'draft_new') {
-      contentForAi = `Draft an email based on the following prompt: "${aiPrompt}". Client/Recipient: ${to || '[Recipient Name]'}. My name is ${currentUserName}.`;
-    } else { // improve_existing
-      contentForAi = `Improve the following email body for clarity, tone, and persuasiveness. My name is ${currentUserName}. Email body to improve: --- ${body} ---`;
-    }
-    
-    try {
-      const response: GenerateContentResponse = await ai.models.generateContent({
-        model: 'gemini-2.5-flash', 
-        contents: contentForAi,
-        config: { systemInstruction }
-      });
-      setBody(response.text); 
-      setSuccessMessage("AI has updated the email body.");
-    } catch (e: any) {
-      console.error("Error with AI generation:", e);
-      setAiError(`AI generation failed: ${e.message || "Unknown error"}`);
-    } finally {
-      setIsAiGenerating(false);
-    }
-  };
-
-
   const applyTemplate = (templateId: string) => {
     const tpl = emailTemplates.find(t => t.id === templateId);
     if (!tpl) return;
@@ -304,10 +259,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
         title={initialEmail?.id ? "Edit Draft" : "Compose New Email"} 
         size="4xl"
         footer={
-            <div className="flex justify-between w-full items-center">
-                <Button variant="ghost" onClick={() => setShowAiDraftPanel(!showAiDraftPanel)} leftIcon={<SparklesIcon />} size="sm" disabled={!ai}>
-                    {showAiDraftPanel ? 'Hide AI Tools' : 'AI Email Tools'}
-                </Button>
+            <div className="flex justify-end w-full items-center">
                 <div className="space-x-2">
                     <Button variant="secondary" onClick={() => processEmail('draft')} disabled={isProcessing}>
                         {isProcessing ? 'Saving...' : 'Save Draft'}
@@ -382,42 +334,6 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
           </div>
         )}
 
-        {/* AI Drafting Panel */}
-        {showAiDraftPanel && ai && (
-            <Card title="AI Email Assistant" icon={<SparklesIcon/>} className="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 mt-4">
-                <div className="space-y-3">
-                    <TextArea 
-                        label="AI Prompt / Instructions"
-                        value={aiPrompt}
-                        onChange={(e) => setAiPrompt(e.target.value)}
-                        rows={2}
-                        placeholder="e.g., Write a follow-up email asking about the proposal we sent last week."
-                        className="!text-sm"
-                    />
-                    <div className="flex flex-wrap gap-2">
-                        <Button 
-                            variant="primary" 
-                            size="sm" 
-                            onClick={() => handleAiAction('draft_new')} 
-                            disabled={isAiGenerating}
-                            leftIcon={isAiGenerating ? <LoadingSpinnerIcon /> : undefined}
-                        >
-                            {isAiGenerating ? 'Drafting...' : 'Draft New Email with AI'}
-                        </Button>
-                         <Button 
-                            variant="outline" 
-                            size="sm" 
-                            onClick={() => handleAiAction('improve_existing')} 
-                            disabled={isAiGenerating || !body.trim()}
-                            leftIcon={isAiGenerating ? <LoadingSpinnerIcon /> : undefined}
-                        >
-                            {isAiGenerating ? 'Improving...' : 'Improve Existing Body'}
-                        </Button>
-                    </div>
-                    {aiError && <p className="text-xs text-red-600">{aiError}</p>}
-                </div>
-            </Card>
-        )}
       </form>
     </Modal>
   );

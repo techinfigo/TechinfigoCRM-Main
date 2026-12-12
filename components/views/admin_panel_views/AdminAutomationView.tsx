@@ -13,7 +13,7 @@ export const AdminAutomationView: React.FC = () => {
       <ul className="list-disc list-inside text-sm text-slate-600 dark:text-slate-300 mb-4 space-y-1">
         <li>View logs of AI processing (e.g., reports generated, sentiment analysis performed).</li>
         <li>Manually re-run or trigger specific automations.</li>
-        <li>Manage prompt templates for AI models (like Gemini or GPT) used by the system.</li>
+        <li>Manage prompt templates for automations used by the system.</li>
         <li>Create new automation rules (e.g., "If a new lead with 'Urgent' tag is created, send an internal notification and create a follow-up task").</li>
       </ul>
       <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">

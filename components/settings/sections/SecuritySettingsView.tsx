@@ -5,6 +5,8 @@ import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
 import { ToggleSwitch } from '../../common/ToggleSwitch';
 import { AppSettings, TeamMember, FeatureKey, PermissionAction } from '../../../types';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
+import { auth } from '../../../firebase';
 
 // --- ICONS (self-contained for modularity) ---
 const LockClosedIcon: React.FC<{className?: string}> = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className={className || "w-5 h-5"}><path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v7a2 2 0 002 2h10a2 2 0 002-2v-7a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" /></svg>;
@@ -39,6 +41,8 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({ appS
     // States for various sections
     const [password, setPassword] = useState({ old: '', new: '', confirm: '' });
     const [passwordError, setPasswordError] = useState('');
+    const [passwordSuccess, setPasswordSuccess] = useState('');
+    const [isChangingPassword, setIsChangingPassword] = useState(false);
     const [isTwoFactorEnabled, setIsTwoFactorEnabled] = useState(appSettings.security.twoFactorEnabled);
     const [sessionTimeout, setSessionTimeout] = useState(appSettings.security.sessionTimeoutMinutes);
     const [allowedIps, setAllowedIps] = useState(['103.22.201.245', '192.168.1.1']);
@@ -58,9 +62,10 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({ appS
         setIsChanged(true);
     };
 
-    const handlePasswordChange = (e: React.FormEvent) => {
+    const handlePasswordChange = async (e: React.FormEvent) => {
         e.preventDefault();
         setPasswordError('');
+        setPasswordSuccess('');
         if (!password.old || !password.new || !password.confirm) {
             setPasswordError('All password fields are required.');
             return;
@@ -73,10 +78,39 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({ appS
             setPasswordError('New passwords do not match.');
             return;
         }
-        // In a real app, you would make an API call here
-        console.log('Changing password...', password);
-        alert('Password changed successfully! (Conceptual)');
-        setPassword({ old: '', new: '', confirm: '' });
+        if (password.new === password.old) {
+            setPasswordError('New password must be different from your current password.');
+            return;
+        }
+        const user = auth.currentUser;
+        if (!user || !user.email) {
+            setPasswordError('You are not signed in. Please log in again and retry.');
+            return;
+        }
+        setIsChangingPassword(true);
+        try {
+            // Re-check the current password with Firebase, then change it for real.
+            const cred = EmailAuthProvider.credential(user.email, password.old);
+            await reauthenticateWithCredential(user, cred);
+            await updatePassword(user, password.new);
+            setPasswordSuccess('Password changed. Use your new password the next time you log in.');
+            setPassword({ old: '', new: '', confirm: '' });
+        } catch (err: any) {
+            const code = err?.code || '';
+            if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+                setPasswordError('Current password is wrong.');
+            } else if (code === 'auth/weak-password') {
+                setPasswordError('New password is too weak. Use at least 8 characters.');
+            } else if (code === 'auth/requires-recent-login') {
+                setPasswordError('For your security, please log out and log in again, then change your password.');
+            } else if (code === 'auth/too-many-requests') {
+                setPasswordError('Too many attempts. Please wait a few minutes and try again.');
+            } else {
+                setPasswordError('Could not change the password. Please try again.');
+            }
+        } finally {
+            setIsChangingPassword(false);
+        }
     };
 
     const handleAddIp = () => {
@@ -121,32 +155,14 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({ appS
                         <Input label="Confirm New Password" type="password" value={password.confirm} onChange={(e) => setPassword(p => ({ ...p, confirm: e.target.value }))} required />
                     </div>
                     {passwordError && <p className="text-sm text-status-negative">{passwordError}</p>}
+                    {passwordSuccess && <p className="text-sm text-green-600 dark:text-green-400 font-medium">{passwordSuccess}</p>}
                     <div className="flex justify-end">
-                        <Button type="submit">Update Password</Button>
+                        <Button type="submit" disabled={isChangingPassword}>{isChangingPassword ? 'Changing…' : 'Update Password'}</Button>
                     </div>
                 </form>
             </SettingsSectionCard>
+            {/* 2FA and Session timeout are hidden until they actually work (Phase 5: email OTP + real idle logout). */}
 
-            <SettingsSectionCard title="Account Security" description="Manage 2FA and session timeout settings for all users.">
-                 <div className="space-y-4">
-                    <ToggleSwitch id="2fa-toggle" label="Enable Two-Factor Authentication (2FA)" description="Require a second verification step for all users upon login." checked={isTwoFactorEnabled} onChange={(checked) => handleFieldChange(setIsTwoFactorEnabled, checked)} />
-                    <div className="max-w-xs pt-4 border-t border-border-base dark:border-border-muted">
-                        <Input 
-                            label="Session Timeout (minutes)" 
-                            type="number" 
-                            min="5" 
-                            value={sessionTimeout}
-                            onChange={(e) => handleFieldChange(setSessionTimeout, parseInt(e.target.value, 10) || 60)}
-                        />
-                    </div>
-                 </div>
-                 <div className="mt-6 flex justify-end">
-                    <Button onClick={handleSaveSecuritySettings} disabled={!isChanged}>
-                        {isChanged ? 'Save Account Security Settings' : 'Settings Saved'}
-                    </Button>
-                </div>
-            </SettingsSectionCard>
-            
             <SettingsSectionCard title="Active Sessions" description="This is a list of devices that have logged into your account. Revoke any sessions that you do not recognize.">
                 <div className="space-y-3">
                     {activeSessionsData.map(session => (

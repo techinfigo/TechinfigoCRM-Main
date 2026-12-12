@@ -7,6 +7,7 @@ interface LoginPageProps {
   onLogin: (email: string, password: string, rememberMe: boolean) => Promise<string | null>; // returns null on success, error message on failure
   mode: 'signin' | 'signup';
   onToggleMode: () => void;
+  onForgotPassword?: (email: string) => Promise<string | null>; // returns null on success, error message on failure
 }
 
 const UserCircleIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -48,11 +49,32 @@ const EyeOffIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
   </svg>
 );
 
-const LoginPage: React.FC<LoginPageProps> = ({ onLogin, mode, onToggleMode }) => {
+const LoginPage: React.FC<LoginPageProps> = ({ onLogin, mode, onToggleMode, onForgotPassword }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
+
+  const handleForgot = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    setError(null);
+    setResetMsg(null);
+    if (!email) {
+      setError('Enter your email above first, then click "Forgot Password?".');
+      return;
+    }
+    if (!onForgotPassword) return;
+    setIsResetting(true);
+    const err = await onForgotPassword(email);
+    setIsResetting(false);
+    if (err) {
+      setError(err);
+    } else {
+      setResetMsg(`Password reset link sent to ${email}. Check your inbox (and spam) to set a new password.`);
+    }
+  };
   const [rememberMe, setRememberMe] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastUser, setLastUser] = useState<{ email: string; name: string; profilePictureUrl?: string } | null>(null);
@@ -236,6 +258,16 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, mode, onToggleMode }) =>
                 <span className="font-medium">{error}</span>
               </motion.div>
             )}
+            {resetMsg && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="p-3.5 rounded-xl bg-green-500/10 text-green-400 border border-green-500/25 text-sm text-center flex items-center justify-center space-x-2 shadow-lg"
+              >
+                <span className="font-medium">{resetMsg}</span>
+              </motion.div>
+            )}
           </AnimatePresence>
           
           <div className="space-y-4">
@@ -331,9 +363,14 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, mode, onToggleMode }) =>
                 <span>Remove details</span>
               </button>
             )}
-            <a href="#" className="font-semibold text-xs md:text-sm text-white/40 hover:text-[#fcb632] transition-colors duration-200">
-              Forgot Password?
-            </a>
+            <button
+              type="button"
+              onClick={handleForgot}
+              disabled={isResetting}
+              className="font-semibold text-xs md:text-sm text-white/40 hover:text-[#fcb632] transition-colors duration-200 disabled:opacity-50"
+            >
+              {isResetting ? 'Sending…' : 'Forgot Password?'}
+            </button>
           </div>
 
           <motion.button

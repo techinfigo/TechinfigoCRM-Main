@@ -4,8 +4,7 @@ import { Proposal, Client, Lead, ProposalStatus, proposalStatuses } from '../../
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Input, TextArea } from '../common/Input';
-import { GoogleGenAI } from "@google/genai";
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 // Icons
 const SparklesIcon = () => <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.39-3.423 3.595c-.736.771.256 1.991.984 1.991H6.9l-1.296 4.401c-.16.546.435.946.945.626L10 15.11l2.371 2.754c.484.563 1.377.206 1.486-.459l.526-3.23L15.013 18c.554.01.98-.426.98-.979l.003-3.712 2.768-.23c.63-.053.923-.83.486-1.309l-3.423-3.595-4.753-.39-1.83-4.401z" clipRule="evenodd" /></svg>;
@@ -20,7 +19,6 @@ interface ProposalFormModalProps {
   /** When creating a proposal from a Lead (or Client) detail view, preselect that record. */
   prefillClientId?: string;
   getNextProposalNumber: () => string;
-  ai: GoogleGenAI | null;
 }
 
 interface ProposalFormData {
@@ -33,7 +31,7 @@ interface ProposalFormData {
   timeline: string;
 }
 
-export const ProposalFormModal: React.FC<ProposalFormModalProps> = ({ isOpen, onClose, onSave, proposal, clients, leads, prefillClientId, getNextProposalNumber, ai }) => {
+export const ProposalFormModal: React.FC<ProposalFormModalProps> = ({ isOpen, onClose, onSave, proposal, clients, leads, prefillClientId, getNextProposalNumber }) => {
   const [formData, setFormData] = useState<ProposalFormData>({
     clientId: '',
     status: 'Draft',
@@ -105,51 +103,6 @@ export const ProposalFormModal: React.FC<ProposalFormModalProps> = ({ isOpen, on
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleGenerateAI = async () => {
-    if (!ai) {
-        alert("AI Service not available.");
-        return;
-    }
-    if (!formData.title) {
-        alert("Please enter a Proposal Title first to give context to the AI.");
-        return;
-    }
-
-    const clientName =
-        clients.find(c => c.id === formData.clientId)?.name ||
-        leads.find(l => l.id === formData.clientId)?.name ||
-        "the client";
-    setIsGenerating(true);
-
-    try {
-        const prompt = `Write a professional marketing proposal for a client named "${clientName}".
-        Project Title: "${formData.title}".
-        ${formData.estimatedBudget ? `Budget: ${formData.estimatedBudget}.` : ''}
-        ${formData.timeline ? `Timeline: ${formData.timeline}.` : ''}
-        
-        Structure the proposal with:
-        1. Executive Summary
-        2. Scope of Work
-        3. Deliverables
-        4. Terms & Conditions
-        
-        Keep it concise, persuasive, and professional. Use Markdown formatting.`;
-
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: prompt,
-        });
-        
-        const generatedText = response.text;
-        setFormData(prev => ({ ...prev, content: generatedText }));
-    } catch (error) {
-        console.error("AI Generation failed", error);
-        alert("Failed to generate content. Please try again.");
-    } finally {
-        setIsGenerating(false);
-    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -292,19 +245,6 @@ export const ProposalFormModal: React.FC<ProposalFormModalProps> = ({ isOpen, on
         <div>
             <div className="flex justify-between items-end mb-2">
                 <label htmlFor="content" className={labelClass}>Proposal Content (Markdown Supported)</label>
-                {ai && (
-                    <Button 
-                        type="button" 
-                        variant="secondary" 
-                        size="xs" 
-                        onClick={handleGenerateAI} 
-                        disabled={isGenerating || !formData.title}
-                        className="!py-1 !px-2 text-xs"
-                        leftIcon={isGenerating ? <Loader2 className="w-3 h-3 animate-spin"/> : <Sparkles className="w-3 h-3 text-purple-500"/>}
-                    >
-                        {isGenerating ? 'Drafting...' : 'Auto-Draft with AI'}
-                    </Button>
-                )}
             </div>
             <TextArea 
                 id="content" 

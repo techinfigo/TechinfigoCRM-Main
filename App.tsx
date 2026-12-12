@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { GoogleGenAI } from "@google/genai";
 import {
   Lead,
   Client,
@@ -187,20 +186,6 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   );
 
   const { toasts, addToast, removeToast } = useToast();
-
-  // Shared Gemini client for AI-assisted features (e.g. proposal auto-drafting).
-  // Stays null when no API key is configured, which hides the AI buttons rather
-  // than erroring — so the app works fine without Gemini set up.
-  const aiClient = useMemo(() => {
-    try {
-      const apiKey = process.env.API_KEY || process.env.GEMINI_API_KEY;
-      if (!apiKey) return null;
-      return new GoogleGenAI({ apiKey });
-    } catch (err) {
-      console.error("Failed to initialise Gemini client", err);
-      return null;
-    }
-  }, []);
 
   // --- CORE DATA & UNDO/REDO HOOKS ---
   const { state: leads, set: setLeads, hydrate: hydrateLeads } = useUndoRedo<Lead>(
@@ -2899,7 +2884,6 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             hasPermission={hasPermission}
             roleDefinitions={roleDefinitions}
             appSettings={appSettings}
-            ai={null}
             payrollRecords={payrollRecords}
             onOpenOnboardingChecklistModal={(m) =>
               openModal("ONBOARDING_CHECKLIST", { member: m })
@@ -3353,7 +3337,6 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
               props: { proposal: p },
             })
           }
-          ai={null}
           onUpdateLeadField={(leadId, field, value) => {
             const lead = leads.find((l) => l.id === leadId);
             if (lead) {
@@ -3604,7 +3587,6 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             currentUser={currentUser}
             onGenerateAiReport={async () => {}}
             onSetDirty={() => {}}
-            ai={null}
           />
         ) : (
           <AuditRequestFormModal
@@ -3683,7 +3665,6 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
           initialEmail={activeModal.props?.initialEmail}
           currentUserName={currentUser?.name || ""}
           currentUserEmail={currentUser?.email || ""}
-          ai={null}
           onSetDirty={() => {}}
           emailTemplates={emailTemplates}
         />
@@ -3988,7 +3969,6 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
           leads={leads}
           prefillClientId={activeModal.props?.prefillClientId}
           getNextProposalNumber={() => `PROP-${Date.now()}`}
-          ai={aiClient}
         />
       )}
       {activeModal?.type === "CUSTOM_FIELD_FORM" && (
