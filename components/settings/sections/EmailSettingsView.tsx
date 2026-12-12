@@ -8,6 +8,7 @@ import { EmailTemplate, FeatureKey, PermissionAction } from '../../../types';
 import { EmailTemplatesManagement } from './email/EmailTemplatesManagement';
 import { EmailLogsView } from './email/EmailLogsView';
 import { Card } from '../../common/Card';
+import { EmailSetupCard } from './EmailSetupCard';
 
 interface EmailSettingsViewProps {
   templates: EmailTemplate[];
@@ -100,6 +101,8 @@ export const EmailSettingsView: React.FC<EmailSettingsViewProps> = (props) => {
   };
 
   return (
+    <div className="space-y-6">
+    <EmailSetupCard />
     <SettingsSectionCard
       title="Email Module Settings"
       description="Manage sending preferences, templates, SMTP configuration, and view logs."
@@ -126,5 +129,6 @@ export const EmailSettingsView: React.FC<EmailSettingsViewProps> = (props) => {
             {renderTabContent()}
         </div>
     </SettingsSectionCard>
+    </div>
   );
 };

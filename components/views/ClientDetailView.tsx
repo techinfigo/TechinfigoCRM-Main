@@ -115,7 +115,7 @@ interface ClientDetailViewProps {
 const TABS = [
   'Overview',
   'Calendar',
-  'Portal',
+  'Client CRM',
   'Projects',
   'Campaigns',
   'Campaign Reports',
@@ -520,7 +520,7 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
             <ClientCalendarTab client={client} items={clientPlans} onSave={onSavePlan} onDelete={onDeletePlan} />
           )}
 
-          {activeTab === 'Portal' && onUpdateClient && (
+          {activeTab === 'Client CRM' && onUpdateClient && (
             <ClientPortalTab client={client} plans={clientPlans} onUpdateClient={onUpdateClient} onSyncNow={() => onSyncPortal?.(client.id)} />
           )}
 

@@ -43,6 +43,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
     { id: 'apiAndWebhooks', label: 'API & Webhooks', icon: <Link className="w-4 h-4" />, group: 'System' },
     { id: 'formResponses', label: 'Form Responses', icon: <FileSearch className="w-4 h-4" />, group: 'System' },
     { id: 'systemLogs', label: 'System Logs', icon: <FileSearch className="w-4 h-4" />, group: 'System' },
+    { id: 'clientCrm', label: 'Client CRM', icon: <LayoutGrid className="w-4 h-4" />, group: 'System' },
     { id: 'dataExportAndBackup', label: 'Data Export & Backup', icon: <Download className="w-4 h-4" />, group: 'System' },
   ];
   

@@ -1106,7 +1106,7 @@ export interface SOP {
     updatedAt: string; // ISO
 }
 
-export type SettingsSection = 'general' | 'userManagement' | 'rolesAndPermissions' | 'leadsSettings' | 'clientsSettings' | 'projectsSettings' | 'hrModuleSettings' | 'financeSettings' | 'calendarSettings' | 'notifications' | 'automation' | 'systemLogs' | 'apiAndWebhooks' | 'dataExportAndBackup' | 'security' | 'billingAndSubscription' | 'emailSettings' | 'customFields' | 'integrations' | 'formResponses';
+export type SettingsSection = 'general' | 'userManagement' | 'rolesAndPermissions' | 'leadsSettings' | 'clientsSettings' | 'projectsSettings' | 'hrModuleSettings' | 'financeSettings' | 'calendarSettings' | 'notifications' | 'automation' | 'systemLogs' | 'apiAndWebhooks' | 'dataExportAndBackup' | 'security' | 'billingAndSubscription' | 'emailSettings' | 'customFields' | 'integrations' | 'formResponses' | 'clientCrm';
 
 export type PanelType = 'INVOICE_DETAIL_PANEL' | 'PROPOSAL_DETAIL_PANEL' | 'CREATE_PROPOSAL';
 

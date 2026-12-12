@@ -22,6 +22,7 @@ import { AutomationSettingsView } from '@/components/settings/sections/Automatio
 import { SystemLogsSettingsView } from '@/components/settings/sections/SystemLogsSettingsView';
 import { ApiWebhooksSettingsView } from '@/components/settings/sections/ApiWebhooksSettingsView';
 import { DataExportSettingsView } from '@/components/settings/sections/DataExportSettingsView';
+import { ClientCrmSettingsView } from '@/components/settings/sections/ClientCrmSettingsView';
 import { SecuritySettingsView } from '@/components/settings/sections/SecuritySettingsView';
 import { BillingSettingsView } from '@/components/settings/sections/BillingSettingsView';
 import { EmailSettingsView } from '@/components/settings/sections/EmailSettingsView';
@@ -130,6 +131,9 @@ export const SettingsView: React.FC<SettingsViewProps> = (props) => {
       
       case 'dataExportAndBackup':
         return <DataExportSettingsView hasPermission={hasPermission} onRepairStorage={props.onRepairStorage} onExportData={props.onExportData} onImportData={props.onImportData} cloudSyncOn={props.cloudSyncOn} />;
+
+      case 'clientCrm':
+        return <ClientCrmSettingsView hasPermission={hasPermission} />;
 
       case 'security':
         return <SecuritySettingsView appSettings={props.appSettings} onSaveSettings={props.onSaveSettings} currentUser={props.currentUser} hasPermission={hasPermission} />;

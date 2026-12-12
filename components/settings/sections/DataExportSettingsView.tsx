@@ -2,10 +2,6 @@ import React, { useRef, useState } from 'react';
 import { SettingsSectionCard } from '../SettingsSectionCard';
 import { Button } from '../../common/Button';
 import { FeatureKey, PermissionAction, ImportSummary, BackupData } from '../../../types';
-import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
-import { ClientCrmStep1Card } from './ClientCrmStep1Card';
-import { ClientStagesCard } from './ClientStagesCard';
-import { EmailSetupCard } from './EmailSetupCard';
 import { BackupSafetyCard } from './BackupSafetyCard';
 
 interface DataExportSettingsViewProps {
@@ -46,14 +42,6 @@ export const DataExportSettingsView: React.FC<DataExportSettingsViewProps> = ({ 
     
     return (
         <div className="space-y-6">
-            <ClientCrmStep1Card canManageData={canManageData} />
-
-            <ClientStagesCard canManageData={canManageData} />
-
-            <EmailSetupCard />
-
-            <Phase2LeadStorageCard canManageData={canManageData} />
-
             <BackupSafetyCard onBackupNow={onExportData} cloudSyncOn={cloudSyncOn} canManageData={canManageData} />
 
             <SettingsSectionCard

@@ -243,38 +243,6 @@ export const ClientPortalTab: React.FC<{
       {on && (
         <div className="rounded-xl border border-border-base dark:border-slate-700 p-4">
           <div className="flex items-start gap-3">
-            <Webhook className="w-5 h-5 shrink-0 text-text-muted mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-text-heading dark:text-white text-sm">Lead capture (website &amp; ads)</p>
-              <p className="text-sm text-text-muted">Any lead sent to this secret link lands straight in {client.name}&rsquo;s pipeline (stage New). Give it to their web person or connect IndiaMART / JustDial / Google via Zapier. The client never sees this link.</p>
-              {hookUrl ? (
-                <div className="mt-3 space-y-3">
-                  <div>
-                    <span className="text-xs font-semibold text-text-muted">Webhook URL</span>
-                    <div className="flex items-center gap-2 mt-1">
-                      <input readOnly value={hookUrl} className={`${input} font-mono text-xs`} onFocus={(e) => e.currentTarget.select()} />
-                      <button type="button" onClick={() => copy(hookUrl, 'url')} className="h-10 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold shrink-0"><Copy className="w-4 h-4" /> {copied === 'url' ? 'Copied' : 'Copy'}</button>
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-xs font-semibold text-text-muted">Website form snippet (paste on their site)</span>
-                    <div className="flex items-start gap-2 mt-1">
-                      <pre className="flex-1 min-w-0 overflow-x-auto whitespace-pre text-[11px] bg-slate-50 dark:bg-slate-800 rounded-lg p-2.5 border border-border-base dark:border-slate-700">{formSnippet}</pre>
-                      <button type="button" onClick={() => copy(formSnippet, 'snip')} className="h-10 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold shrink-0"><Copy className="w-4 h-4" /> {copied === 'snip' ? 'Copied' : 'Copy'}</button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-2 text-xs text-text-muted">Loading the webhook link…</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {on && (
-        <div className="rounded-xl border border-border-base dark:border-slate-700 p-4">
-          <div className="flex items-start gap-3">
             <Users className="w-5 h-5 shrink-0 text-text-muted mt-0.5" />
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-text-heading dark:text-white text-sm">Team access</p>
@@ -316,6 +284,38 @@ export const ClientPortalTab: React.FC<{
                 {teamErr && <span className="text-sm text-rose-600 font-medium">{teamErr}</span>}
               </div>
               <p className="mt-2 text-xs text-text-muted">Removing a member signs them out right away (everyone re-logs in once). Same portal link for all: {PORTAL_URL}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {on && (
+        <div className="rounded-xl border border-border-base dark:border-slate-700 p-4">
+          <div className="flex items-start gap-3">
+            <Webhook className="w-5 h-5 shrink-0 text-text-muted mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-text-heading dark:text-white text-sm">Lead capture (website &amp; ads)</p>
+              <p className="text-sm text-text-muted">Any lead sent to this secret link lands straight in {client.name}&rsquo;s pipeline (stage New). Give it to their web person or connect IndiaMART / JustDial / Google via Zapier. The client never sees this link.</p>
+              {hookUrl ? (
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <span className="text-xs font-semibold text-text-muted">Webhook URL</span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <input readOnly value={hookUrl} className={`${input} font-mono text-xs`} onFocus={(e) => e.currentTarget.select()} />
+                      <button type="button" onClick={() => copy(hookUrl, 'url')} className="h-10 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold shrink-0"><Copy className="w-4 h-4" /> {copied === 'url' ? 'Copied' : 'Copy'}</button>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-text-muted">Website form snippet (paste on their site)</span>
+                    <div className="flex items-start gap-2 mt-1">
+                      <pre className="flex-1 min-w-0 overflow-x-auto whitespace-pre text-[11px] bg-slate-50 dark:bg-slate-800 rounded-lg p-2.5 border border-border-base dark:border-slate-700">{formSnippet}</pre>
+                      <button type="button" onClick={() => copy(formSnippet, 'snip')} className="h-10 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold shrink-0"><Copy className="w-4 h-4" /> {copied === 'snip' ? 'Copied' : 'Copy'}</button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-text-muted">Loading the webhook link…</p>
+              )}
             </div>
           </div>
         </div>
