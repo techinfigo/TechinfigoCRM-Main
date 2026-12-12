@@ -61,6 +61,7 @@ import { TopNavbar } from "./components/TopNavbar";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { QuickAddLead } from "./components/leads/QuickAddLead";
 import { TrashModal } from "./components/leads/TrashModal";
+import { ClientsWorkspace } from "./components/clients_workspace/ClientsWorkspace";
 import { AddMenu, type AddMenuItem } from "./components/AddMenu";
 import { invoicesNowPaid, clientAccount } from "./selectors/money";
 import type { Opportunity, PaymentMethod, ClientPlanItem, TrashedLead } from "./types";
@@ -3049,6 +3050,22 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
         return null;
     }
   };
+
+  // Phase 4: the Clients workspace is a self-contained shell (its own look + menu),
+  // shown instead of the agency layout so no agency data can ever appear here.
+  if (wsOn && workspace === 'clients') {
+    return (
+      <ClientsWorkspace
+        clients={clients}
+        clientLeads={visibleLeads}
+        selectedClientId={selectedClientId}
+        onSelectClient={setSelectedClientId}
+        onBackToAgency={() => changeWorkspace('agency')}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+    );
+  }
 
   return (
     <div

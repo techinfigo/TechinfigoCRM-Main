@@ -84,6 +84,11 @@ export const getPortalWebhook = (clientId: string) => call<{ token: string }>({ 
 /** Step 8: send a test email to confirm the email service is set up. */
 export const sendTestEmail = (to: string) => call<{ ok: true }>({ action: 'testEmail', to });
 
+/** Phase 4: a client's portal-only data (Customers + team) for the Clients workspace. */
+export type ClientCustomer = { id: string; leadId: string; name: string; phone: string; total: number; repeat?: boolean; purchases: { amount: number; date: string; item?: string }[] };
+export type ClientExtras = { ok: boolean; businessType: string; stageV2: boolean; customers: ClientCustomer[]; members: { name: string; phone: string; role: string }[] };
+export const getClientExtras = (clientId: string) => call<ClientExtras>({ action: 'clientExtras', clientId });
+
 /** Step 1c: last automatic server backup status (for the Backup & Safety card). */
 export type BackupStatus = { configured: boolean; lastAt: number | null; dateKey: string | null; docCount: number; bytes: number; ok: boolean; stale: boolean };
 export const getBackupStatus = () => call<{ backup: BackupStatus }>({ action: 'backupStatus' });
