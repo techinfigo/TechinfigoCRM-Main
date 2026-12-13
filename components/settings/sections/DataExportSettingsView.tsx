@@ -4,6 +4,7 @@ import { Button } from '../../common/Button';
 import { FeatureKey, PermissionAction, ImportSummary, BackupData } from '../../../types';
 import { BackupSafetyCard } from './BackupSafetyCard';
 import { HealthCheckCard } from './HealthCheckCard';
+import { BugInboxCard } from './BugInboxCard';
 
 interface DataExportSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
@@ -44,6 +45,7 @@ export const DataExportSettingsView: React.FC<DataExportSettingsViewProps> = ({ 
     return (
         <div className="space-y-6">
             <HealthCheckCard />
+            <BugInboxCard />
             <BackupSafetyCard onBackupNow={onExportData} cloudSyncOn={cloudSyncOn} canManageData={canManageData} />
 
             <SettingsSectionCard

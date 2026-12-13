@@ -108,6 +108,12 @@ export const LOST_REASONS = ['Not Interested', 'Junk / Wrong Lead', 'Too Expensi
 /** Step 1c: last automatic server backup status (for the Backup & Safety card). */
 export type BackupStatus = { configured: boolean; lastAt: number | null; dateKey: string | null; docCount: number; bytes: number; ok: boolean; stale: boolean };
 export const getBackupStatus = () => call<{ backup: BackupStatus }>({ action: 'backupStatus' });
+
+/** Phase 11b: Bug Inbox. */
+export type BugReport = { id: string; clientId: string; clientName: string; by: string; text: string; status: string; at: number };
+export const getBugReports = () => call<{ bugs: BugReport[] }>({ action: 'bugList' });
+export const addBugReport = (text: string) => call<{ ok: true }>({ action: 'bugAdd', text });
+export const setBugStatus = (bugId: string, status: 'open' | 'fixed') => call<{ ok: true }>({ action: 'bugStatus', bugId, status });
 /** Step 1c: trigger a server backup right now (e.g. before a migration). */
 export const runBackupNow = () => call<{ backup: unknown }>({ action: 'runBackupNow' });
 
