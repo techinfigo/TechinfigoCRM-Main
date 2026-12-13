@@ -7,8 +7,8 @@ import {
     Squares2x2Icon, BellIcon, EnvelopeIcon, PlusCircleIcon, LinkIcon, 
     DocumentMagnifyingGlassIcon, ArrowDownTrayIcon 
 } from '@heroicons/react/24/outline';
-import { 
-    Settings, Users, Shield, Lock, CreditCard, LayoutGrid, Bell, Mail, PlusCircle, Link, FileSearch, Download 
+import {
+    Settings, Users, Shield, Lock, CreditCard, LayoutGrid, Bell, Mail, PlusCircle, Link, FileSearch, Download, Store, Wallet, HeartPulse
 } from 'lucide-react';
 
 
@@ -21,30 +21,32 @@ interface SettingsSidebarProps {
 export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection, setActiveSection, hasPermission }) => {
   
   const navItems = [
+    // Client CRM is the heart of the agency — keep it right at the top.
+    { id: 'clientCrm', label: 'Client CRM', icon: <Store className="w-4 h-4" />, group: 'Client CRM' },
+
     { id: 'general', label: 'General', icon: <Settings className="w-4 h-4" />, group: 'General' },
     { id: 'userManagement', label: 'User Management', icon: <Users className="w-4 h-4" />, group: 'General' },
     { id: 'rolesAndPermissions', label: 'Roles & Permissions', icon: <Shield className="w-4 h-4" />, group: 'General' },
     { id: 'security', label: 'Security', icon: <Lock className="w-4 h-4" />, group: 'General' },
     { id: 'billingAndSubscription', label: 'Billing & Subscription', icon: <CreditCard className="w-4 h-4" />, group: 'General' },
-    
+
     { id: 'leadsSettings', label: 'Leads', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
-    { id: 'clientsSettings', label: 'Clients', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
+    { id: 'clientsSettings', label: 'Clients', icon: <Users className="w-4 h-4" />, group: 'Modules' },
     { id: 'projectsSettings', label: 'Projects', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
-    { id: 'hrModuleSettings', label: 'HR Module', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
-    { id: 'financeSettings', label: 'Finance', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
+    { id: 'hrModuleSettings', label: 'HR Module', icon: <Users className="w-4 h-4" />, group: 'Modules' },
+    { id: 'financeSettings', label: 'Finance', icon: <Wallet className="w-4 h-4" />, group: 'Modules' },
     { id: 'calendarSettings', label: 'Calendar', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
-    
+
     { id: 'notifications', label: 'Notifications', icon: <Bell className="w-4 h-4" />, group: 'Advanced' },
     { id: 'emailSettings', label: 'Email', icon: <Mail className="w-4 h-4" />, group: 'Advanced' },
     { id: 'customFields', label: 'Custom Fields', icon: <PlusCircle className="w-4 h-4" />, group: 'Advanced' },
     { id: 'automation', label: 'Automation', icon: <Settings className="w-4 h-4" />, group: 'Advanced' },
-    
+
     { id: 'integrations', label: 'Integrations', icon: <Link className="w-4 h-4" />, group: 'System' },
     { id: 'apiAndWebhooks', label: 'API & Webhooks', icon: <Link className="w-4 h-4" />, group: 'System' },
     { id: 'formResponses', label: 'Form Responses', icon: <FileSearch className="w-4 h-4" />, group: 'System' },
     { id: 'systemLogs', label: 'System Logs', icon: <FileSearch className="w-4 h-4" />, group: 'System' },
-    { id: 'clientCrm', label: 'Client CRM', icon: <LayoutGrid className="w-4 h-4" />, group: 'System' },
-    { id: 'dataExportAndBackup', label: 'Data Export & Backup', icon: <Download className="w-4 h-4" />, group: 'System' },
+    { id: 'dataExportAndBackup', label: 'Data, Backup & Health', icon: <HeartPulse className="w-4 h-4" />, group: 'System' },
   ];
   
   // Hidden: these need a backend or are unimplemented stubs (developer features
