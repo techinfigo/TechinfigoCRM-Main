@@ -229,6 +229,23 @@ export interface AgreedService {
     cost: number;
     billingType: ServiceBillingType;
     notes?: string;
+    startDate?: string; // H2: when the service started
+    endDate?: string;   // H2: when it was stopped (blank = active)
+}
+
+/** H2/H3: a reminder that a bill still has to be made for a client's service. */
+export interface BillReminder {
+    id: string;
+    serviceName: string;
+    amount: number;
+    gst: boolean;                 // true = GST bill, false = No GST / REC
+    billingType: ServiceBillingType;
+    advanceReceived?: number;     // money already taken (credit for this bill)
+    dueDate: string;              // "bill to be made by" (ISO)
+    createdAt: string;
+    createdBy?: string;
+    status: 'open' | 'done';
+    lastMonth?: string;           // YYYY-MM already reminded (monthly auto-repeat)
 }
 
 export type CredentialLoginType = 'Gmail Login' | 'Email + Password' | 'Phone / OTP' | 'Username + Password' | 'Other';
@@ -287,6 +304,8 @@ export interface Client {
     advanceNotes?: string;
     /** Services & pricing agreed at onboarding (the contract scope). */
     agreedServices?: AgreedService[];
+    /** H3: open "Bill to make" reminders for this client. */
+    billReminders?: BillReminder[];
     /** Access credentials vault for handover (plain text — sensitive). */
     accessCredentials?: AccessCredential[];
     convertedFromLeadId?: string;

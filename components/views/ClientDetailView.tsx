@@ -1,7 +1,7 @@
 import { inrShort } from '../../selectors/money';
 
 import React, { useState, ChangeEvent } from 'react';
-import { Client, Project, Campaign, Invoice, AppSettings, FeatureKey, PermissionAction, View, TeamMember, MarketingAuditRequest, ClientDocument, InvoiceStatus, ModalType, Proposal, Audit, Payment, PaymentMethod, Opportunity, AgreedService, ClientPlanItem } from '../../types';
+import { Client, Project, Campaign, Invoice, AppSettings, FeatureKey, PermissionAction, View, TeamMember, MarketingAuditRequest, ClientDocument, InvoiceStatus, ModalType, Proposal, Audit, Payment, PaymentMethod, Opportunity, AgreedService, BillReminder, ClientPlanItem } from '../../types';
 import { ClientPaymentsTab } from '../clients/ClientPaymentsTab';
 import { ClientOpportunitiesTab } from '../clients/ClientOpportunitiesTab';
 import { ClientCalendarTab } from '../clients/ClientCalendarTab';
@@ -513,6 +513,16 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
               onAddPayment={onAddClientPayment}
               onDeletePayment={onDeletePayment}
               onOpenInvoice={onOpenInvoiceDetailPanel}
+              onStartService={onUpdateClient ? ((clientId, d) => {
+                const svc: AgreedService = { id: `svc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: d.serviceName, cost: d.rate, billingType: d.billingType, startDate: d.startDate };
+                const reminder: BillReminder = { id: `br-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, serviceName: d.serviceName, amount: d.rate, gst: d.gst, billingType: d.billingType, advanceReceived: d.advance || undefined, dueDate: d.billBy, createdAt: new Date().toISOString(), status: 'open', lastMonth: new Date().toISOString().slice(0, 7) };
+                onUpdateClient({ ...client, agreedServices: [...(client.agreedServices || []), svc], billReminders: [...(client.billReminders || []), reminder] });
+                if (d.advance > 0) onAddClientPayment(clientId, { amount: d.advance, date: d.startDate, method: d.advanceMethod, notes: `Advance for ${d.serviceName}` });
+              }) : undefined}
+              onMakeBill={(c) => onOpenInvoiceModal(null, c)}
+              onReminderDone={onUpdateClient ? ((clientId, reminderId) => {
+                onUpdateClient({ ...client, billReminders: (client.billReminders || []).map((r) => (r.id === reminderId ? { ...r, status: 'done' as const } : r)) });
+              }) : undefined}
             />
           )}
 
