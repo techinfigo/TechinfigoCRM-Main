@@ -577,7 +577,7 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
           )}
 
           {activeTab === 'Credentials' && onUpdateClient && (
-            <ClientCredentials client={client} onUpdateClient={onUpdateClient} />
+            <ClientCredentials client={client} onUpdateClient={onUpdateClient} currentUserName={currentUser?.name} />
           )}
 
           {activeTab === 'Notes/Documents' && (

@@ -12,6 +12,7 @@ import { CredRequestPanel } from '../clients/CredRequestPanel';
 interface ClientCredentialsProps {
   client: Client;
   onUpdateClient: (client: Client) => void;
+  currentUserName?: string; // I3: recorded when credentials are viewed
 }
 
 const newCredential = (): AccessCredential => ({
@@ -81,7 +82,7 @@ const SecretField: React.FC<{
 
 const SENSITIVE_FIELDS: (keyof AccessCredential)[] = ['password', 'securityAnswer'];
 
-export const ClientCredentials: React.FC<ClientCredentialsProps> = ({ client, onUpdateClient }) => {
+export const ClientCredentials: React.FC<ClientCredentialsProps> = ({ client, onUpdateClient, currentUserName }) => {
   const storedCredentials = client.accessCredentials || [];
 
   const [passphrase, setPassphrase] = React.useState<string>('');
@@ -112,6 +113,16 @@ export const ClientCredentials: React.FC<ClientCredentialsProps> = ({ client, on
         out.push(copy);
       }
       setDecrypted(out); setPassphrase(passInput); setUnlocked(true);
+      // I3: log every reveal so there is a record of who viewed the credentials.
+      try {
+        const entry = {
+          id: `act-cred-${Date.now()}`,
+          action: `Credentials viewed${currentUserName ? ` by ${currentUserName}` : ''}`,
+          timestamp: new Date().toISOString(),
+          icon: 'note' as const,
+        };
+        onUpdateClient({ ...client, recentActivity: [entry, ...(client.recentActivity || [])].slice(0, 200) });
+      } catch { /* logging must never block viewing */ }
     } catch { setUnlockError('Wrong passphrase, or data was saved with a different one.'); }
   };
 
