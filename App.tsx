@@ -65,7 +65,7 @@ import { ClientsWorkspace } from "./components/clients_workspace/ClientsWorkspac
 import { AddMenu, type AddMenuItem } from "./components/AddMenu";
 import { invoicesNowPaid, clientAccount } from "./selectors/money";
 import { getDocumentType, invoiceBillingDefaults } from "./selectors/clientBilling";
-import type { Opportunity, PaymentMethod, ClientPlanItem, TrashedLead, BillReminder } from "./types";
+import type { Opportunity, PaymentMethod, ClientPlanItem, TrashedLead, BillReminder, BillingEvent } from "./types";
 import { UserPlus, Briefcase, ClipboardCheck, FolderKanban, FileText, Wallet, Receipt, ListPlus } from "lucide-react";
 import { DashboardView } from "./components/views/DashboardView";
 import { LeadsView } from "./components/views/LeadsView";
@@ -1112,7 +1112,26 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
       };
     }
     const exists = clients.find((c) => c.id === client.id);
+    // H5: strip the transient reason the form attached; keep it to build the log entry.
+    const docTypeChangeReason: string | undefined = (client as any).__docTypeChangeReason;
+    if ("__docTypeChangeReason" in (client as any)) delete (client as any).__docTypeChangeReason;
     if (exists) {
+      // H5: if the billing document type actually changed, add an append-only
+      // billing-history entry (who / when / old -> new / reason). Nothing else changes.
+      const oldType = getDocumentType(exists);
+      const newType = getDocumentType(client);
+      if (oldType !== newType) {
+        const event: BillingEvent = {
+          id: `be-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          at: new Date().toISOString(),
+          by: currentUser?.name || "System",
+          kind: "doc-type-changed",
+          text: `${oldType} → ${newType}`,
+          note: docTypeChangeReason || undefined,
+          prevDocType: oldType,
+        };
+        client = { ...client, billingHistory: [...(client.billingHistory || []), event] };
+      }
       setClients(
         clients.map((c) => (c.id === client.id ? client : c)),
         {

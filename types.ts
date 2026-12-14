@@ -248,6 +248,19 @@ export interface BillReminder {
     lastMonth?: string;           // YYYY-MM already reminded (monthly auto-repeat)
 }
 
+/** H5: one append-only entry in a client's billing history. Never edited or
+ *  deleted by hand; corrections are added as new entries. */
+export interface BillingEvent {
+    id: string;
+    at: string;                                                   // ISO timestamp
+    by?: string;                                                  // who did it (user name)
+    kind: 'doc-type-changed' | 'service-started' | 'service-stopped';
+    text: string;                                                 // human line, e.g. "GST Invoice → No GST"
+    note?: string;                                                // short reason (document-type change)
+    /** For doc-type-changed: the type BEFORE this change, so the 90-day "changed" badge can show it. */
+    prevDocType?: ClientDocumentType;
+}
+
 export type CredentialLoginType = 'Gmail Login' | 'Email + Password' | 'Phone / OTP' | 'Username + Password' | 'Other';
 export const credentialLoginTypes: CredentialLoginType[] = ['Gmail Login', 'Email + Password', 'Phone / OTP', 'Username + Password', 'Other'];
 
@@ -306,6 +319,9 @@ export interface Client {
     agreedServices?: AgreedService[];
     /** H3: open "Bill to make" reminders for this client. */
     billReminders?: BillReminder[];
+    /** H5: append-only billing history (document-type changes, services started/stopped).
+     *  Bills and payments are NOT duplicated here — they are read live from invoices/payments. */
+    billingHistory?: BillingEvent[];
     /** Access credentials vault for handover (plain text — sensitive). */
     accessCredentials?: AccessCredential[];
     convertedFromLeadId?: string;

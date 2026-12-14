@@ -409,12 +409,25 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
                             if (client.isInternal) return <span className="text-slate-400">—</span>;
                             const dtStyle = documentTypeStyle(getDocumentType(client));
                             const noInvoice = !isInvoiceRequired(client);
+                            // H5: "changed" mark if the billing type changed in the last 90 days.
+                            const ninetyAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+                            const recentChange = (client.billingHistory || [])
+                                .filter(e => e.kind === 'doc-type-changed' && e.at >= ninetyAgo)
+                                .sort((a, b) => b.at.localeCompare(a.at))[0];
                             return (
                                 <div className="flex items-center gap-1.5">
                                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${dtStyle.className}`}>
                                         <span>{dtStyle.icon}</span>
                                         <span>{dtStyle.label}</span>
                                     </span>
+                                    {recentChange && (
+                                        <span
+                                            title={`Was ${recentChange.prevDocType || 'different'} until ${new Date(recentChange.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}`}
+                                            className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
+                                        >
+                                            changed
+                                        </span>
+                                    )}
                                     {noInvoice && (
                                         <span
                                             title="Excluded from bulk invoice generation and automated invoice emails"

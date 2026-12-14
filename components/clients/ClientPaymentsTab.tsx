@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2, MessageCircle, Wallet, Briefcase, FileText, Check } from 'lucide-react';
+import { Plus, Trash2, MessageCircle, Wallet, Briefcase, FileText, Check, History, RefreshCcw, Receipt, BadgeIndianRupee, XCircle } from 'lucide-react';
 import type { Client, Invoice, Payment, PaymentMethod, ServiceBillingType, BillReminder } from '../../types';
 import { clientAccount, inrFull } from '../../selectors/money';
 import { getDocumentType } from '../../selectors/clientBilling';
@@ -38,8 +38,36 @@ export const ClientPaymentsTab: React.FC<{
   onStartService?: (clientId: string, data: { serviceName: string; rate: number; billingType: ServiceBillingType; gst: boolean; startDate: string; billBy: string; advance: number; advanceMethod: PaymentMethod }) => void;
   onMakeBill?: (client: Client, reminder: BillReminder) => void;
   onReminderDone?: (clientId: string, reminderId: string) => void;
-}> = ({ client, invoices, payments, onAddPayment, onDeletePayment, onOpenInvoice, onStartService, onMakeBill, onReminderDone }) => {
+  onStopService?: (clientId: string, serviceId: string) => void;
+}> = ({ client, invoices, payments, onAddPayment, onDeletePayment, onOpenInvoice, onStartService, onMakeBill, onReminderDone, onStopService }) => {
   const acc = useMemo(() => clientAccount(client, invoices, payments), [client, invoices, payments]);
+
+  // H5: Billing history — one newest-first record built from the append-only
+  // event log (type changes, services) merged with the live ledger (bills +
+  // payments). Read-only: never edited, corrections are added as new entries.
+  const billingHistory = useMemo(() => {
+    type Row = { at: string; tone: 'type' | 'service' | 'bill' | 'pay'; title: string; sub?: string };
+    const rows: Row[] = [];
+    (client.billingHistory || []).forEach((e) => {
+      rows.push({
+        at: e.at,
+        tone: e.kind === 'doc-type-changed' ? 'type' : 'service',
+        title: e.kind === 'doc-type-changed' ? `Billing type: ${e.text}` : e.text,
+        sub: [e.by ? `by ${e.by}` : '', e.note ? `"${e.note}"` : ''].filter(Boolean).join(' · ') || undefined,
+      });
+    });
+    acc.ledger.forEach((r) => {
+      if (r.kind === 'invoice') {
+        rows.push({ at: r.date, tone: 'bill', title: `${r.label} · ${inrFull(r.billed)}`, sub: undefined });
+      } else {
+        rows.push({ at: r.date, tone: 'pay', title: `Payment · ${inrFull(r.received)}`, sub: [r.method, r.label !== 'Payment' ? r.label : ''].filter(Boolean).join(' · ') || undefined });
+      }
+    });
+    return rows.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  }, [client.billingHistory, acc.ledger]);
+
+  const services = (client.agreedServices || []);
+  const todayK = todayISO();
   const defaultMethod: PaymentMethod = (['UPI', 'Cash', 'Bank Transfer', 'Cheque'] as PaymentMethod[]).includes(client.paymentMode as PaymentMethod)
     ? (client.paymentMode as PaymentMethod)
     : 'UPI';
@@ -336,6 +364,73 @@ export const ClientPaymentsTab: React.FC<{
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* H5: Services (with Stop) */}
+      {services.length > 0 && (
+        <div className="rounded-xl border border-border-base dark:border-slate-700 bg-white dark:bg-slate-800/60 p-4">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-text-muted mb-3 flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5" /> Services</p>
+          <div className="space-y-2">
+            {services.map((s) => {
+              const stopped = !!s.endDate;
+              return (
+                <div key={s.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 ${stopped ? 'border-border-base dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 opacity-70' : 'border-border-base dark:border-slate-700'}`}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-text-heading dark:text-white truncate">
+                      {s.name} · {inrFull(s.cost)}{s.billingType === 'One-Time' ? '' : ` / ${s.billingType.toLowerCase()}`}
+                      {stopped && <span className="ml-2 text-[11px] font-semibold text-slate-500">stopped {fmtDate(s.endDate!)}</span>}
+                    </p>
+                    <p className="text-[11px] text-text-muted">{s.startDate ? `started ${fmtDate(s.startDate)}` : ''}</p>
+                  </div>
+                  {!stopped && onStopService && (
+                    <button type="button" onClick={() => { if (window.confirm(`Stop "${s.name}"? No new monthly bill reminders will be created for it. Past bills stay unchanged.`)) onStopService(client.id, s.id); }} className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-text-muted hover:text-rose-600">
+                      <XCircle className="w-3.5 h-3.5" /> Stop
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* H5: Billing history — read-only record, newest first */}
+      {billingHistory.length > 0 && (
+        <div className="rounded-xl border border-border-base dark:border-slate-700 bg-white dark:bg-slate-800/60 p-4">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-text-muted flex items-center gap-1.5"><History className="w-3.5 h-3.5" /> Billing history</p>
+            <button
+              type="button"
+              onClick={() => {
+                const text = [`Billing history — ${client.name}`, ...billingHistory.map(r => `${fmtDate(r.at)} — ${r.title}${r.sub ? ` (${r.sub})` : ''}`)].join('\n');
+                try { void navigator.clipboard?.writeText(text); } catch { /* clipboard not available */ }
+              }}
+              title="Copy the full billing history for your records"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-border-base dark:border-slate-600 text-text-muted"
+            >
+              <FileText className="w-3.5 h-3.5" /> Copy history
+            </button>
+          </div>
+          <p className="text-[11px] text-text-muted mb-3">A record of how this client was billed over time. Never edited — corrections are added as new entries.</p>
+          <ol className="space-y-0">
+            {billingHistory.map((r, i) => {
+              const icon = r.tone === 'type' ? <RefreshCcw className="w-3.5 h-3.5" /> : r.tone === 'service' ? <Briefcase className="w-3.5 h-3.5" /> : r.tone === 'bill' ? <Receipt className="w-3.5 h-3.5" /> : <BadgeIndianRupee className="w-3.5 h-3.5" />;
+              const dot = r.tone === 'type' ? 'text-amber-600 bg-amber-100 dark:bg-amber-900/40' : r.tone === 'service' ? 'text-sky-600 bg-sky-100 dark:bg-sky-900/40' : r.tone === 'bill' ? 'text-indigo-600 bg-indigo-100 dark:bg-indigo-900/40' : 'text-emerald-600 bg-emerald-100 dark:bg-emerald-900/40';
+              return (
+                <li key={i} className="flex gap-3 pb-3 last:pb-0">
+                  <div className="flex flex-col items-center">
+                    <span className={`shrink-0 w-7 h-7 rounded-full grid place-items-center ${dot}`}>{icon}</span>
+                    {i < billingHistory.length - 1 && <span className="w-px flex-1 bg-border-base dark:bg-slate-700 mt-1" />}
+                  </div>
+                  <div className="min-w-0 pt-0.5">
+                    <p className="text-sm font-semibold text-text-heading dark:text-white">{r.title}</p>
+                    <p className="text-[11px] text-text-muted">{fmtDate(r.at)}{r.sub ? ` · ${r.sub}` : ''}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
         </div>
       )}
     </div>

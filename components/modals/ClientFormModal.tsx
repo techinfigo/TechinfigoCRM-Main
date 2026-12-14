@@ -118,6 +118,10 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
   const isInternalClient = !!client?.isInternal;
   const [errors, setErrors] = useState<Partial<Record<keyof ClientFormData, string>>>({});
   const [showErrorSummary, setShowErrorSummary] = useState(false);
+  // H5: when the billing document type is changed on an EXISTING client, ask for a short reason.
+  const originalDocType: ClientDocumentType | null = client ? (client.documentType ?? 'GST Invoice') : null;
+  const docTypeChanged = originalDocType !== null && formData.documentType !== originalDocType;
+  const [docTypeReason, setDocTypeReason] = useState('');
   const summaryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -283,6 +287,11 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
       customFieldValues: formData.customFieldValues,
     };
 
+    // H5: carry the document-type change reason so the parent can log it with who/when.
+    if (docTypeChanged) {
+      (clientToSave as any).__docTypeChangeReason = docTypeReason.trim();
+    }
+
     onSave(clientToSave);
     onSetDirty(false); // Mark as not dirty after save
   };
@@ -412,6 +421,22 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClos
               ]}
             />
           </div>
+
+          {docTypeChanged && (
+            <div className="mt-3 px-3 py-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+              <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 mb-2">
+                Billing type changing: {originalDocType} → {formData.documentType}. This is saved in the client's billing history.
+              </p>
+              <Input
+                label="Reason for change (short note)"
+                id="docTypeReason"
+                name="docTypeReason"
+                value={docTypeReason}
+                onChange={(e) => setDocTypeReason(e.target.value)}
+                placeholder="e.g., client stopped taking GST bills"
+              />
+            </div>
+          )}
 
           <div className="mt-4">
             <Checkbox
