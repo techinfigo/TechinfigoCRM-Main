@@ -2,6 +2,7 @@
 import React, { useState, useMemo, ChangeEvent, useRef, useEffect, useCallback } from 'react';
 import { EmailMessage, EmailFolder, TeamMember, FeatureKey, PermissionAction } from '../../types';
 import { Button } from '../common/Button';
+import { SafeHtml } from '../common/SafeHtml';
 import { Input } from '../common/Input';
 import { 
     Pencil, Inbox, Star, Send, FileText, Trash2, Archive, Search, MoreVertical, CornerUpLeft, CornerUpRight, Mail, ArrowLeft, GripVertical
@@ -254,7 +255,7 @@ export const EmailView: React.FC<EmailViewProps> = ({
                       <p className="text-xs text-text-muted">{new Date(selectedEmail.timestamp).toLocaleString()}</p>
                     </div>
                  </div>
-                 <div className="prose prose-sm dark:prose-invert max-w-none pt-4 mt-4 border-t border-border-base dark:border-slate-700" dangerouslySetInnerHTML={{ __html: selectedEmail.body.replace(/\n/g, '<br />') }} />
+                 <SafeHtml className="prose prose-sm dark:prose-invert max-w-none pt-4 mt-4 border-t border-border-base dark:border-slate-700" html={selectedEmail.body.replace(/\n/g, '<br />')} />
               </div>
             </>
           ) : (

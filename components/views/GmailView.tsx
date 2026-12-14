@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../common/Button';
+import { SafeHtml } from '../common/SafeHtml';
 import {
   isGmailConfigured,
   getStoredGmailToken,
@@ -441,9 +442,9 @@ export const GmailView: React.FC = () => {
                     ) : bodyError ? (
                       <p className="text-sm text-status-negative dark:text-red-400">{bodyError}</p>
                     ) : body?.html ? (
-                      <div
+                      <SafeHtml
                         className="gmail-html-body text-sm break-words max-w-none [&_a]:text-premium-accent [&_a]:underline [&_img]:max-w-full [&_img]:h-auto"
-                        dangerouslySetInnerHTML={{ __html: body.html }}
+                        html={body.html}
                       />
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words">{body?.plain}</div>

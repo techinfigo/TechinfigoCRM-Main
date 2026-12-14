@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
+import { SafeHtml } from '../common/SafeHtml';
 import { EmailMessage } from '../../types';
 
 interface ViewEmailModalProps {
@@ -48,10 +49,9 @@ export const ViewEmailModal: React.FC<ViewEmailModalProps> = ({ isOpen, onClose,
         {/* Email Body */}
         <div>
           <h4 className="text-sm font-semibold text-text-muted dark:text-slate-400 mb-1">Message:</h4>
-          <div 
+          <SafeHtml
             className="p-3 border border-border-base dark:border-border-muted rounded-md bg-bg-base dark:bg-bg-muted min-h-[250px] prose prose-sm dark:prose-invert max-w-none"
-            // Using dangerouslySetInnerHTML to render potential HTML emails. Sanitize in a real app!
-            dangerouslySetInnerHTML={{ __html: emailMessage.body }}
+            html={emailMessage.body}
           />
         </div>
       </div>

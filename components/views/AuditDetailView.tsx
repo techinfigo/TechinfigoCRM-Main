@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { MarketingAuditRequest, Client, MarketingAuditStatus, FeatureKey, PermissionAction, AuditChecklistHeading, AuditFindingStatus } from '../../types';
+import { SafeHtml } from '../common/SafeHtml';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { LoadingSpinner } from '../partials/LoadingSpinner';
@@ -249,9 +250,10 @@ export const AuditDetailView: React.FC<AuditDetailViewProps> = ({
             
             <Card title="Detailed Audit Report Content" icon={<ClipboardIcon />} className="bg-bg-base dark:bg-bg-muted shadow-md rounded-lg">
                 {audit.reportContent ? (
-                    <article
+                    <SafeHtml
+                        allowImages
                         className="prose prose-sm dark:prose-invert max-w-none p-1"
-                        dangerouslySetInnerHTML={renderMarkdownReport(audit.reportContent)}
+                        html={renderMarkdownReport(audit.reportContent).__html}
                     />
                 ) : (
                     <p className="text-sm text-center text-text-muted dark:text-text-muted py-6">
