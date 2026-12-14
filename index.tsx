@@ -1,6 +1,7 @@
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './services/pdf.ts'; // I6: bundle html2pdf (sets window.html2pdf) — replaces the cdnjs script
 import { AuthGate } from './components/AuthGate.tsx';
 import { initI18n } from './i18n.ts';
 import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
