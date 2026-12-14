@@ -197,7 +197,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
     
     useEffect(() => {
         const handleFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
-        const handleClickOutside = (event: MouseEvent) => {
+        const handleClickOutside = (event: Event) => {
             if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target as Node)) setIsProfileOpen(false);
             if (notificationPanelRef.current && !notificationPanelRef.current.contains(event.target as Node) && notificationButtonRef.current && !notificationButtonRef.current.contains(event.target as Node)) setIsNotificationOpen(false);
             if (emailPanelRef.current && !emailPanelRef.current.contains(event.target as Node)) setIsEmailOpen(false);
@@ -210,12 +210,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
             }
         };
 
-        document.addEventListener("mousedown", handleClickOutside);
+        document.addEventListener("pointerdown", handleClickOutside);
         document.addEventListener('keydown', handleEscKey);
         document.addEventListener('fullscreenchange', handleFullscreenChange);
         
         return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener("pointerdown", handleClickOutside);
             document.removeEventListener('keydown', handleEscKey);
             document.removeEventListener('fullscreenchange', handleFullscreenChange);
         };
@@ -300,7 +300,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
                     <NotificationBell
                         ref={notificationButtonRef}
                         notificationCount={notificationCount}
-                        onClick={() => setIsNotificationOpen(p => !p)}
+                        onClick={() => { setIsProfileOpen(false); setIsEmailOpen(false); setChatPanelState('closed'); setIsSnoozePanelOpen(false); setIsNotificationOpen(p => !p); }}
                         isPanelOpen={isNotificationOpen}
                     />
                     {isNotificationOpen && (
@@ -336,7 +336,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
                     {snoozeMinutesLeft !== null && snoozeMinutesLeft > 0 ? (
                         <Button
                             ref={snoozeButtonRef}
-                            onClick={() => setIsSnoozePanelOpen(p => !p)}
+                            onClick={() => { setIsProfileOpen(false); setIsNotificationOpen(false); setIsEmailOpen(false); setChatPanelState('closed'); setIsSnoozePanelOpen(p => !p); }}
                             variant="outline"
                             size="sm"
                             className="!border-yellow-500/50 !bg-yellow-500/10 !text-yellow-600 dark:!text-yellow-400"
@@ -349,7 +349,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
                         <ActionIconButton
                             ref={snoozeButtonRef}
                             icon={<BellOff />}
-                            onClick={() => setIsSnoozePanelOpen(p => !p)}
+                            onClick={() => { setIsProfileOpen(false); setIsNotificationOpen(false); setIsEmailOpen(false); setChatPanelState('closed'); setIsSnoozePanelOpen(p => !p); }}
                             title="Snooze Reminders"
                             isPanelOpen={isSnoozePanelOpen}
                         />
@@ -377,7 +377,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
 
                 {currentUser && (
                     <div className="relative" ref={profileDropdownRef}>
-                        <button onClick={() => setIsProfileOpen(p => !p)} title="View Profile" className="w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-200 group focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-secondary-accent dark:focus:ring-offset-bg-muted cursor-pointer">
+                        <button onClick={() => { setIsNotificationOpen(false); setIsEmailOpen(false); setChatPanelState('closed'); setIsSnoozePanelOpen(false); setIsProfileOpen(p => !p); }} title="View Profile" className="w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-200 group focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-secondary-accent dark:focus:ring-offset-bg-muted cursor-pointer">
                             <div className="relative"><div className="w-8 h-8 rounded-full bg-slate-300 dark:bg-slate-600 overflow-hidden flex items-center justify-center ring-2 ring-white/50 dark:ring-zinc-700/50">
                                 {currentUser.profilePictureUrl ? <img src={currentUser.profilePictureUrl} alt="Profile" className="w-full h-full object-cover" /> : <span className="font-bold text-premium-accent dark:text-secondary-accent">{getInitials(currentUser.name)}</span>}
                             </div><span className="absolute bottom-0 right-0 block h-2 w-2 rounded-full bg-status-positive ring-1 ring-white dark:ring-zinc-800"></span></div>

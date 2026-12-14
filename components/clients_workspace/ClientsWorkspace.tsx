@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDismiss } from '../../hooks/useDismiss';
 import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw } from 'lucide-react';
 import type { Client, Lead } from '../../types';
 import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
@@ -80,6 +81,13 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
   const [extras, setExtras] = useState<ClientExtras | null>(null);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
+  // J1: close the band menus on outside tap / Escape / scroll.
+  const bellRef = useRef<HTMLDivElement>(null);
+  const pickRef = useRef<HTMLDivElement>(null);
+  const closeBell = useCallback(() => setBellOpen(false), []);
+  const closePick = useCallback(() => setPickOpen(false), []);
+  useDismiss(bellRef, bellOpen, closeBell, true);
+  useDismiss(pickRef, pickOpen, closePick, true);
 
   const portalClients = useMemo(() => clients.filter((c) => c.portal?.enabled), [clients]);
   const client = clients.find((c) => c.id === selectedClientId);
@@ -236,8 +244,8 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
             )}
             {/* Notifications bell */}
             {!isAll && client && (
-              <div className="relative">
-                <button onClick={() => setBellOpen((v) => !v)} title="Alerts" className="relative grid place-items-center w-9 h-9 rounded-lg bg-white/10 border border-white/15 hover:bg-white/15">
+              <div className="relative" ref={bellRef}>
+                <button onClick={() => { setPickOpen(false); setBellOpen((v) => !v); }} title="Alerts" className="relative grid place-items-center w-9 h-9 rounded-lg bg-white/10 border border-white/15 hover:bg-white/15">
                   <AlertTriangle className="w-4 h-4" />
                   {m.alerts.length > 0 && <span className="absolute -top-1 -right-1 grid place-items-center min-w-[16px] h-4 px-1 rounded-full bg-[#ef4444] text-white text-[9px] font-black">{m.alerts.length}</span>}
                 </button>
@@ -257,8 +265,8 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
               </div>
             )}
             {/* client switcher */}
-            <div className="relative">
-              <button onClick={() => setPickOpen((v) => !v)} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 h-9 rounded-lg bg-white/10 border border-white/15 hover:bg-white/15">
+            <div className="relative" ref={pickRef}>
+              <button onClick={() => { setBellOpen(false); setPickOpen((v) => !v); }} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 h-9 rounded-lg bg-white/10 border border-white/15 hover:bg-white/15">
                 <span className="max-w-[140px] truncate">{bandName}</span><ChevronDown className="w-3.5 h-3.5" />
               </button>
               {pickOpen && (
