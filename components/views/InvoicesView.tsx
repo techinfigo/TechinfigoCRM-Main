@@ -83,8 +83,8 @@ export const InvoicesView: React.FC<InvoicesViewProps> = (props) => {
         setIsSortDropdownOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
   }, [isFilterOpen]);
   
   useEffect(() => {

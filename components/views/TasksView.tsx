@@ -82,11 +82,11 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, onSelectTask, onToggleCompletio
             }
         };
 
-        document.addEventListener("mousedown", handleClickOutside);
+        document.addEventListener("pointerdown", handleClickOutside);
         document.addEventListener("keydown", handleKeyDown);
         
         return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener("pointerdown", handleClickOutside);
             document.removeEventListener("keydown", handleKeyDown);
         };
     }, [isReminderPopoverOpen]);

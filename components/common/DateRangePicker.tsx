@@ -202,8 +202,8 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ onApply, initi
         setRange(displayRange); 
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
   }, [isOpen, displayRange]);
 
   const handleApply = () => {

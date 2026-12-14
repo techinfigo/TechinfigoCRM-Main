@@ -169,8 +169,8 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
         setIsWatcherDropdownOpen(false);
       }
     };
-    if (isWatcherDropdownOpen) document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    if (isWatcherDropdownOpen) document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
   }, [isWatcherDropdownOpen]);
 
 

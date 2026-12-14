@@ -194,8 +194,8 @@ export const LeadsView: React.FC<LeadsViewProps> = ({ leads, auditRecords, teamM
         setIsFilterOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
   }, [isFilterOpen]);
 
   // Drag & Drop Handlers

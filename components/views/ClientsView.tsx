@@ -123,8 +123,8 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
         setIsSortDropdownOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
   }, [isFilterOpen]);
   
   useEffect(() => {
