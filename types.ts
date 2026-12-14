@@ -1046,6 +1046,11 @@ export interface AppSettings {
         twoFactorEnabled: boolean;
         sessionTimeoutMinutes: number;
     };
+    /** H-b2: billing automation flags. Optional so older saved settings still load. */
+    billing?: {
+        /** When on, monthly agreed services auto-create a "bill to make" reminder each month. Default on. */
+        autoMonthlyReminders?: boolean;
+    };
 }
 
 export interface ApiKey {

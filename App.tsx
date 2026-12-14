@@ -65,7 +65,7 @@ import { ClientsWorkspace } from "./components/clients_workspace/ClientsWorkspac
 import { AddMenu, type AddMenuItem } from "./components/AddMenu";
 import { invoicesNowPaid, clientAccount } from "./selectors/money";
 import { getDocumentType, invoiceBillingDefaults } from "./selectors/clientBilling";
-import type { Opportunity, PaymentMethod, ClientPlanItem, TrashedLead } from "./types";
+import type { Opportunity, PaymentMethod, ClientPlanItem, TrashedLead, BillReminder } from "./types";
 import { UserPlus, Briefcase, ClipboardCheck, FolderKanban, FileText, Wallet, Receipt, ListPlus } from "lucide-react";
 import { DashboardView } from "./components/views/DashboardView";
 import { LeadsView } from "./components/views/LeadsView";
@@ -851,6 +851,61 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
     () => save(KEYS.activityHistory, activityHistory),
     [activityHistory],
   );
+
+  // --- H-b2: monthly auto-repeat of "bills to make" ---------------------------
+  // Each month, every ACTIVE Monthly agreed service should get a fresh "bill to
+  // make" reminder so no monthly bill is forgotten. Runs ONCE per app load and is
+  // fully idempotent: a service is only repeated if its newest reminder's
+  // `lastMonth` is older than the current month, and the new reminder stamps the
+  // current month, so a second load does nothing. Behind an on/off flag
+  // (appSettings.billing.autoMonthlyReminders, default ON). Only touches clients
+  // that genuinely gain a reminder — nothing else is rewritten.
+  const monthlyBillSweepDone = useRef(false);
+  useEffect(() => {
+    if (monthlyBillSweepDone.current) return;
+    if (appSettings?.billing?.autoMonthlyReminders === false) return; // default ON
+    if (!clients || clients.length === 0) return;
+    monthlyBillSweepDone.current = true;
+    const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+    const endOfThisMonth = (() => {
+      const d = new Date();
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+      return new Date(last.getTime() - last.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    })();
+    let changed = false;
+    const next = clients.map((c) => {
+      const services = (c.agreedServices || []).filter((s) => s.billingType === "Monthly" && !s.endDate);
+      if (services.length === 0) return c;
+      const reminders = c.billReminders || [];
+      const toAdd: BillReminder[] = [];
+      services.forEach((s) => {
+        // Only repeat services that already have a month-tracked reminder (i.e. one
+        // created when the service was started). Never invent history.
+        const mine = reminders.filter((r) => r.serviceName === s.name && r.lastMonth);
+        if (mine.length === 0) return;
+        const newestMonth = mine.reduce((acc, r) => ((r.lastMonth || "") > acc ? r.lastMonth || "" : acc), "");
+        if (newestMonth >= currentMonth) return; // already reminded this month
+        toAdd.push({
+          id: `br-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          serviceName: s.name,
+          amount: s.cost,
+          gst: getDocumentType(c) === "GST Invoice",
+          billingType: "Monthly",
+          dueDate: endOfThisMonth,
+          createdAt: new Date().toISOString(),
+          createdBy: "auto",
+          status: "open",
+          lastMonth: currentMonth,
+        });
+      });
+      if (toAdd.length === 0) return c;
+      changed = true;
+      return { ...c, billReminders: [...reminders, ...toAdd] };
+    });
+    if (changed) {
+      setClients(next, { type: "batch", payload: null, description: "Monthly bills to make generated" });
+    }
+  }, [clients, appSettings]);
 
   // Auth Handler
   const handleLogin = (email: string) => {

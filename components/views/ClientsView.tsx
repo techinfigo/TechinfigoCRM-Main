@@ -79,6 +79,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
   const [paymentModeFilters, setPaymentModeFilters] = useState<Set<string>>(new Set());
   const [documentTypeFilters, setDocumentTypeFilters] = useState<Set<string>>(new Set());
   const [invoiceRequiredFilter, setInvoiceRequiredFilter] = useState<'all' | 'yes' | 'no'>('all');
+  const [billsToMakeOnly, setBillsToMakeOnly] = useState(false); // H-b2: show only clients with a bill still to make
   const [isRefreshing, setIsRefreshing] = useState(false);
   
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
@@ -187,8 +188,9 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
         const paymentModeMatch = paymentModeFilters.size === 0 || (client.paymentMode && paymentModeFilters.has(client.paymentMode));
         const documentTypeMatch = documentTypeFilters.size === 0 || documentTypeFilters.has(getDocumentType(client));
         const invoiceRequiredMatch = invoiceRequiredFilter === 'all' || (invoiceRequiredFilter === 'yes' ? isInvoiceRequired(client) : !isInvoiceRequired(client));
+        const billMatch = !billsToMakeOnly || (client.billReminders || []).some(r => r.status === 'open');
 
-        return searchMatch && dateMatch && industryMatch && tagMatch && paymentModeMatch && documentTypeMatch && invoiceRequiredMatch;
+        return searchMatch && dateMatch && industryMatch && tagMatch && paymentModeMatch && documentTypeMatch && invoiceRequiredMatch && billMatch;
     });
 
     const [key, direction] = sortBy.split('-');
@@ -205,7 +207,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
         if (valA > valB) return direction === 'asc' ? 1 : -1;
         return 0;
     });
-  }, [clients, searchTerm, dateRange, industryFilters, tagFilters, paymentModeFilters, documentTypeFilters, invoiceRequiredFilter, sortBy]);
+  }, [clients, searchTerm, dateRange, industryFilters, tagFilters, paymentModeFilters, documentTypeFilters, invoiceRequiredFilter, billsToMakeOnly, sortBy]);
 
   const { paginatedData, ...paginationProps } = usePagination({ data: filteredAndSortedClients, initialEntriesPerPage: 10 });
 
@@ -225,6 +227,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
     setPaymentModeFilters(new Set());
     setDocumentTypeFilters(new Set());
     setInvoiceRequiredFilter('all');
+    setBillsToMakeOnly(false);
   };
 
   const renderFilterPanel = () => (
@@ -250,6 +253,10 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
                     </label>
                 ))}
             </div>
+        </div>
+        <div>
+            <p className="text-xs font-semibold mb-1 text-gray-500 dark:text-gray-400 uppercase">Billing</p>
+            <Checkbox label="Only clients with a bill to make" checked={billsToMakeOnly} onChange={() => setBillsToMakeOnly(v => !v)} />
         </div>
     </div>
   );
@@ -326,7 +333,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
             <div className="flex flex-col items-center justify-center py-12 text-center">
             <UserCircleIcon />
             <p className="text-slate-500 dark:text-slate-400 mt-4 text-lg">No clients match your criteria.</p>
-            {searchTerm === '' && industryFilters.size === 0 && tagFilters.size === 0 && paymentModeFilters.size === 0 && documentTypeFilters.size === 0 && invoiceRequiredFilter === 'all' && canCreateClients && (
+            {searchTerm === '' && industryFilters.size === 0 && tagFilters.size === 0 && paymentModeFilters.size === 0 && documentTypeFilters.size === 0 && invoiceRequiredFilter === 'all' && !billsToMakeOnly && canCreateClients && (
                 <>
                 <p className="text-slate-400 dark:text-slate-500 text-sm">Get started by adding your first client.</p>
                 <Button onClick={onAddClient} variant="outline" size="sm" className="mt-6" leftIcon={<PlusIcon />}>
@@ -373,6 +380,12 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
                                     Upsell: {first.service}{open.length > 1 ? ` +${open.length - 1}` : first.amount ? ` ${inrFmt(first.amount)}` : ''}
                                 </span>
                             );
+                        })()}
+                        {(() => {
+                            const n = (client.billReminders || []).filter(r => r.status === 'open').length;
+                            if (!n || client.isInternal) return null;
+                            const overdue = (client.billReminders || []).some(r => r.status === 'open' && (r.dueDate || '').slice(0, 10) < new Date().toISOString().slice(0, 10));
+                            return <span title="A bill still has to be made for this client" className={`inline-block mt-0.5 mr-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${overdue ? 'bg-rose-100 text-rose-700 dark:bg-rose-400/20 dark:text-rose-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-400/20 dark:text-amber-300'}`}>🧾 Bill to make{n > 1 ? ` · ${n}` : ''}{overdue ? ' · overdue' : ''}</span>;
                         })()}
                         {client.isInternal && <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-400/20 dark:text-amber-300">Own brand · not billed</span>}
                         {client.email && <div className="text-xs text-slate-500 dark:text-slate-400">{client.email}</div>}

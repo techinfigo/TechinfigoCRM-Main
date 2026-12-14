@@ -188,10 +188,28 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
                     onOpenTaskModal={props.onOpenTaskModal}
                 />
 
-                <MetricsCards 
+                <MetricsCards
                     summary={{...financialSummary, ...leadSummary}}
                     appSettings={appSettings}
                 />
+
+                {(() => {
+                    // H3: "Bills to make" alert — bills still to be raised for clients.
+                    const todayK = new Date().toISOString().slice(0, 10);
+                    let total = 0, overdue = 0;
+                    clients.forEach(c => (c.billReminders || []).forEach(r => { if (r.status === 'open') { total++; if ((r.dueDate || '').slice(0, 10) < todayK) overdue++; } }));
+                    if (total === 0) return null;
+                    return (
+                        <button type="button" onClick={() => setCurrentView('CLIENTS')}
+                            className={`w-full flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left border-2 ${overdue > 0 ? 'border-rose-300 bg-rose-50 dark:bg-rose-950/20 dark:border-rose-800' : 'border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800'}`}>
+                            <span className="flex items-center gap-2 text-sm font-bold text-text-heading dark:text-white">
+                                <span className="text-lg">🧾</span>
+                                Bills to make: {total}{overdue > 0 ? <span className="text-rose-600 dark:text-rose-400"> · {overdue} overdue</span> : ''}
+                            </span>
+                            <span className="text-xs font-semibold text-text-muted">View clients →</span>
+                        </button>
+                    );
+                })()}
 
                 {dashboardSuggestions && dashboardSuggestions.length > 0 && (
                     <div className="mt-6">
