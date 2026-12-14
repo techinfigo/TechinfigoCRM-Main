@@ -10,6 +10,17 @@ import { Client, ClientDocumentType, PaymentMode } from '../types';
 export const getDocumentType = (client: Client): ClientDocumentType =>
   client.documentType ?? 'GST Invoice';
 
+/**
+ * H1: the invoice GST% and official/REC that match a client's billing Document type.
+ * GST Invoice → 18% + official number; Bill of Supply → 0% + official number;
+ * No Document → 0% + REC number. The user can still change it by hand on the invoice.
+ */
+export const invoiceBillingDefaults = (dt: ClientDocumentType): { taxRate: number; isOfficial: boolean } => {
+  if (dt === 'GST Invoice') return { taxRate: 18, isOfficial: true };
+  if (dt === 'Bill of Supply') return { taxRate: 0, isOfficial: true };
+  return { taxRate: 0, isOfficial: false };
+};
+
 export const isInvoiceRequired = (client: Client): boolean =>
   client.invoiceRequired ?? true;
 

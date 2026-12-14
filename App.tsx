@@ -64,6 +64,7 @@ import { TrashModal } from "./components/leads/TrashModal";
 import { ClientsWorkspace } from "./components/clients_workspace/ClientsWorkspace";
 import { AddMenu, type AddMenuItem } from "./components/AddMenu";
 import { invoicesNowPaid, clientAccount } from "./selectors/money";
+import { getDocumentType, invoiceBillingDefaults } from "./selectors/clientBilling";
 import type { Opportunity, PaymentMethod, ClientPlanItem, TrashedLead } from "./types";
 import { UserPlus, Briefcase, ClipboardCheck, FolderKanban, FileText, Wallet, Receipt, ListPlus } from "lucide-react";
 import { DashboardView } from "./components/views/DashboardView";
@@ -1638,8 +1639,14 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
     // 31 Mar -> 1 Apr correctly splits across two financial years.
     // A non-official parent (cash / non-GST client) spawns non-official
     // children, so they never eat into the official GST sequence.
+    // H1: the child's GST/number follow the client's CURRENT Document type, not the
+    // parent invoice's old copy (a client who stopped GST gets REC children now).
+    const childBillFor = (gen: typeof pendingGenerations[number]) => {
+      const client = clients.find((c) => c.id === gen.parentInvoice.clientId);
+      return client ? invoiceBillingDefaults(getDocumentType(client)) : { taxRate: gen.parentInvoice.taxRate ?? 18, isOfficial: gen.parentInvoice.isOfficial !== false };
+    };
     const nextInvoiceNumbers = pendingGenerations.map((gen) => {
-      if (gen.parentInvoice.isOfficial === false) {
+      if (childBillFor(gen).isOfficial === false) {
         recSoFar += 1;
         return `REC-${String(recSoFar).padStart(3, '0')}`;
       }
@@ -1725,11 +1732,17 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
           const recurringLines = gen.parentInvoice.items.filter((it) => it.isRecurring);
           const childItems = recurringLines.length > 0 ? recurringLines : gen.parentInvoice.items;
 
+          const childBill = childBillFor(gen);
+          const childClient = clients.find((c) => c.id === gen.parentInvoice.clientId);
           return {
             ...gen.parentInvoice,
             id: `inv-rec-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
             invoiceNumber: nextNum,
             items: childItems.map((it) => ({ ...it, id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` })),
+            // H1: GST / official follow the client's current Document type each cycle.
+            taxRate: childBill.taxRate,
+            isOfficial: childBill.isOfficial,
+            documentTypeUsed: childClient ? getDocumentType(childClient) : gen.parentInvoice.documentTypeUsed,
             advanceAmount: 0, // advance was a one-time thing on the first invoice
             issueDate: gen.occurrenceDate.toISOString(),
             dueDate: nextDue.toISOString(),

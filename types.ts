@@ -510,6 +510,10 @@ export interface Invoice {
      *  and does NOT consume an official sequential invoice number, so the GST
      *  invoice sequence stays unbroken. Defaults to true (official). */
     isOfficial?: boolean;
+    /** H1: the client's billing Document type at the moment this bill was made
+     *  (GST Invoice / Bill of Supply / No Document), so old bills always show how
+     *  they were billed even after the client's current setting changes. */
+    documentTypeUsed?: ClientDocumentType;
     /** Advance / deposit taken before work started. Shown on the invoice and
      *  deducted from the total to give the balance due. */
     advanceAmount?: number;

@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Invoice, Client, ServiceItem, InvoiceStatus, DiscountType, AppSettings, RecurrenceFrequency, recurrenceFrequencies } from '../../types';
+import { getDocumentType, invoiceBillingDefaults } from '../../selectors/clientBilling';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Input, TextArea } from '../common/Input';
@@ -147,6 +148,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({ isOpen, onCl
           if (!prev.advanceAmount || Number(prev.advanceAmount) === Number(previous?.advanceAmount)) {
             updated.advanceAmount = picked.advanceAmount || 0;
           }
+          // H1: switch GST% and official/REC to match the newly picked client's type.
+          const bd = invoiceBillingDefaults(getDocumentType(picked));
+          updated.taxRate = bd.taxRate;
+          updated.isOfficial = bd.isOfficial;
         }
       }
       return updated;
@@ -214,6 +219,9 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({ isOpen, onCl
                       }))
                     : [defaultItem()];
 
+                // H1: GST% and official/REC follow the selected client's Document type.
+                const newClient = prefillFromClient || (clients.length > 0 ? clients[0] : undefined);
+                const newBill = invoiceBillingDefaults(newClient ? getDocumentType(newClient) : 'GST Invoice');
                 return {
                     clientId: prefillFromClient?.id || (clients.length > 0 ? clients[0].id : ''),
                     issueDate: today,
@@ -223,11 +231,11 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({ isOpen, onCl
                     notes: '',
                     discountType: 'None',
                     discountValue: 0,
-                    taxRate: 18, // Default GST
+                    taxRate: newBill.taxRate,
                     paymentInstructions: 'Bank Transfer / UPI',
                     paymentTerms: `Payment due within ${appSettings.defaultPaymentTerms || 7} days of invoice date.`,
                     isRecurring: false,
-                    isOfficial: true,
+                    isOfficial: newBill.isOfficial,
                     recurrenceFrequency: 'Monthly',
                     recurrenceEndDate: '',
                     currency: appSettings.defaultCurrency || 'INR',
@@ -441,6 +449,9 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({ isOpen, onCl
         taxRate: Number(formData.taxRate) || 0,
         advanceAmount: Number(formData.advanceAmount) || 0,
         recurrenceEndDate: formData.isRecurring && formData.recurrenceEndDate ? formData.recurrenceEndDate : undefined,
+        // H1: stamp how a NEW bill was billed (from the client now). An existing bill keeps
+        // whatever stamp it already had — never relabel an old bill from the current setting.
+        documentTypeUsed: invoice ? invoice.documentTypeUsed : (() => { const c = clients.find(c => c.id === formData.clientId); return c ? getDocumentType(c) : undefined; })(),
     };
     onSave(saveData);
     onSetDirty(false); 
