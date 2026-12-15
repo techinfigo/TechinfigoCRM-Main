@@ -221,9 +221,11 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   };
   // Leads for the active workspace. Flag OFF => exactly `leads` (no change).
   const visibleLeads = useMemo(() => {
-    if (!wsOn) return leads;
-    if (workspace === 'agency') return leads.filter((l) => !l.clientId);
-    return leads.filter((l) => l.clientId && (selectedClientId === 'all' || l.clientId === selectedClientId));
+    // Test leads (from the portal's "Send test lead") never show or count anywhere.
+    const base = leads.filter((l) => !(l.name || '').startsWith('[TEST]'));
+    if (!wsOn) return base;
+    if (workspace === 'agency') return base.filter((l) => !l.clientId);
+    return base.filter((l) => l.clientId && (selectedClientId === 'all' || l.clientId === selectedClientId));
   }, [wsOn, workspace, selectedClientId, leads]);
   /**
    * Free Business Check-up enquiries go straight into Leads (no tap needed),
