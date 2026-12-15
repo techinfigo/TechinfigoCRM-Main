@@ -61,6 +61,19 @@ function interestTagLabel(businessType?: string): { one: string; many: string } 
 // A small fixed palette for new tags.
 const TAG_COLORS = ['#fcb632', '#10b981', '#3b82f6', '#ef4444', '#a855f7', '#ec4899', '#14b8a6', '#f97316'];
 
+// L1-c: find the first active tag whose keyword appears in a lead's source / name / company / notes.
+function autoTagFor(lead: Lead, tags: InterestTag[]): string | null {
+  const hay = `${lead.source || ''} ${lead.name || ''} ${lead.companyName || ''} ${lead.notes || ''}`.toLowerCase();
+  for (const t of tags) {
+    if (!t.active) continue;
+    for (const kw of t.matchKeywords || []) {
+      const k = kw.trim().toLowerCase();
+      if (k && hay.includes(k)) return t.id;
+    }
+  }
+  return null;
+}
+
 const todayKey = () => new Date().toISOString().slice(0, 10);
 const monthKey = () => new Date().toISOString().slice(0, 7);
 const inr = (n: number) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
@@ -321,7 +334,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           ) : screen === 'sources' ? (
             <LeadSourcesScreen leads={clientLeads} custWord={custWord} />
           ) : screen === 'reports' ? (
-            <ReportsScreen metrics={m} businessType={businessType} custWord={custWord} clientName={client.name} />
+            <ReportsScreen metrics={m} businessType={businessType} custWord={custWord} clientName={client.name} clientLeads={clientLeads} tagDefs={client.interestTagDefs || []} />
           ) : screen === 'settings' ? (
             <SettingsScreen client={client} businessType={businessType} stageV2={!!extras?.stageV2} membersCount={(extras?.members || []).length} customersCount={(extras?.customers || []).length} custWord={custWord} onSync={() => onSyncClient(client.id)} clientLeads={clientLeads} onUpdateClient={onUpdateClient} />
           ) : screen !== 'dashboard' ? (
@@ -478,6 +491,10 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
     return (l.interestTags || []).includes(tagFilter);
   });
   const setLeadTag = (l: Lead, tagId: string) => { if (onUpdateLead) onUpdateLead({ ...l, interestTags: tagId ? [tagId] : [] }); };
+  // L1-c: one-click auto-tag of untagged leads using each tag's keywords.
+  const untagged = leads.filter((l) => (l.interestTags || []).length === 0);
+  const autoMatches = untagged.filter((l) => autoTagFor(l, tagDefs));
+  const applyAutoTag = () => { if (!onUpdateLead) return; untagged.forEach((l) => { const tid = autoTagFor(l, tagDefs); if (tid) onUpdateLead({ ...l, interestTags: [tid] }); }); };
 
   const cards = [
     { b: String(metrics.total), l: 'Total Leads', s: `+${metrics.newToday} today` },
@@ -513,7 +530,10 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
               <span className="w-2 h-2 rounded-full" style={{ background: t.color }} /> {t.name}
             </button>
           ))}
-          <button type="button" onClick={() => setTagFilter('__untagged')} className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${tagFilter === '__untagged' ? 'bg-[#001d21] text-[#faf6ed] border-[#001d21] dark:bg-[#fcb632] dark:text-[#001d21]' : 'border-black/10 dark:border-white/15 text-[#5b7175]'}`}>Untagged</button>
+          <button type="button" onClick={() => setTagFilter('__untagged')} className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${tagFilter === '__untagged' ? 'bg-[#001d21] text-[#faf6ed] border-[#001d21] dark:bg-[#fcb632] dark:text-[#001d21]' : 'border-black/10 dark:border-white/15 text-[#5b7175]'}`}>Untagged{untagged.length ? ` · ${untagged.length}` : ''}</button>
+          {onUpdateLead && autoMatches.length > 0 && (
+            <button type="button" onClick={applyAutoTag} className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#fcb632] text-[#001d21] ml-auto">Auto-tag {autoMatches.length} by keyword</button>
+          )}
         </div>
       )}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
@@ -923,10 +943,29 @@ function bizLabel(businessType?: string): string {
 }
 
 // ---------------- Reports screen (monthly summary, shareable) ----------------
-const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord: string; clientName: string }> = ({ metrics: m, businessType, custWord, clientName }) => {
+const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord: string; clientName: string; clientLeads?: Lead[]; tagDefs?: InterestTag[] }> = ({ metrics: m, businessType, custWord, clientName, clientLeads = [], tagDefs = [] }) => {
   const [copied, setCopied] = useState(false);
   const monthLabel = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const bWord = bookingWord(businessType).many;
+  const tagLabel = interestTagLabel(businessType);
+
+  // L1-c: per-tag breakdown (leads, contacted, visit/booked, converted, conversion %).
+  const tagRows = useMemo(() => {
+    const rank = (l: Lead) => { const s = (l.clientStage || '').toLowerCase(); return s === 'converted' ? 3 : s === 'interested' ? 2 : s === 'contacted' ? 1 : s === 'lost' ? -1 : 0; };
+    const rowFor = (leads: Lead[]) => {
+      const total = leads.length;
+      const contacted = leads.filter((l) => rank(l) >= 1).length;
+      const visit = leads.filter((l) => rank(l) >= 2).length;
+      const converted = leads.filter((l) => (l.clientStage || '').toLowerCase() === 'converted').length;
+      return { total, contacted, visit, converted, conv: total ? Math.round((converted / total) * 100) : 0 };
+    };
+    const rows = tagDefs.filter((t) => t.active || clientLeads.some((l) => (l.interestTags || []).includes(t.id)))
+      .map((t) => ({ tag: t, ...rowFor(clientLeads.filter((l) => (l.interestTags || []).includes(t.id))) }))
+      .filter((r) => r.total > 0)
+      .sort((a, b) => b.total - a.total);
+    const untagged = rowFor(clientLeads.filter((l) => (l.interestTags || []).length === 0));
+    return { rows, untagged };
+  }, [clientLeads, tagDefs]);
 
   const shareText = useMemo(() => {
     const lines = [
@@ -973,6 +1012,49 @@ const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord
         <div className={card}><div className="text-2xl font-black text-[#001d21] dark:text-[#faf6ed]">₹{m.revPerLead.toLocaleString('en-IN')}</div><div className="text-[11px] font-bold mt-0.5">Earned per lead</div></div>
         <div className={card}><div className="text-2xl font-black text-emerald-600">₹{m.salesTotal.toLocaleString('en-IN')}</div><div className="text-[11px] font-bold mt-0.5">Total business (all-time)</div></div>
       </div>
+
+      {/* L1-c: per-property / per-treatment breakdown */}
+      {tagRows.rows.length > 0 && (
+        <div className={card}>
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">By {tagLabel.one.toLowerCase()}</p>
+          <div className="overflow-x-auto -mx-1 px-1">
+            <table className="w-full text-sm min-w-[460px]">
+              <thead>
+                <tr className="text-left text-[10px] uppercase text-[#5b7175] dark:text-slate-400">
+                  <th className="py-1.5 pr-2">{tagLabel.one}</th>
+                  <th className="py-1.5 px-2 text-center">Leads</th>
+                  <th className="py-1.5 px-2 text-center">Contacted</th>
+                  <th className="py-1.5 px-2 text-center">{bWord}</th>
+                  <th className="py-1.5 px-2 text-center">{custWord}</th>
+                  <th className="py-1.5 px-2 text-center">Conv.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tagRows.rows.map((r) => (
+                  <tr key={r.tag.id} className="border-t border-black/5 dark:border-white/5">
+                    <td className="py-2 pr-2"><span className="inline-flex items-center gap-1.5 font-semibold text-[#001d21] dark:text-[#faf6ed]"><span className="w-2.5 h-2.5 rounded-full" style={{ background: r.tag.color }} />{r.tag.name}</span></td>
+                    <td className="py-2 px-2 text-center font-bold">{r.total}</td>
+                    <td className="py-2 px-2 text-center">{r.contacted}</td>
+                    <td className="py-2 px-2 text-center">{r.visit}</td>
+                    <td className="py-2 px-2 text-center text-emerald-600 font-bold">{r.converted}</td>
+                    <td className="py-2 px-2 text-center font-bold text-[#fcb632]">{r.conv}%</td>
+                  </tr>
+                ))}
+                {tagRows.untagged.total > 0 && (
+                  <tr className="border-t border-black/5 dark:border-white/5 text-[#5b7175] dark:text-slate-400">
+                    <td className="py-2 pr-2 font-semibold">Untagged</td>
+                    <td className="py-2 px-2 text-center font-bold">{tagRows.untagged.total}</td>
+                    <td className="py-2 px-2 text-center">{tagRows.untagged.contacted}</td>
+                    <td className="py-2 px-2 text-center">{tagRows.untagged.visit}</td>
+                    <td className="py-2 px-2 text-center">{tagRows.untagged.converted}</td>
+                    <td className="py-2 px-2 text-center">{tagRows.untagged.conv}%</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
         <div className="flex items-center justify-between mb-2">
@@ -1067,6 +1149,7 @@ const InterestTagManager: React.FC<{ client: Client; businessType: string; clien
   const rename = (id: string, nm: string) => save(tags.map((t) => (t.id === id ? { ...t, name: nm } : t)));
   const recolor = (id: string, c: string) => save(tags.map((t) => (t.id === id ? { ...t, color: c } : t)));
   const toggle = (id: string) => save(tags.map((t) => (t.id === id ? { ...t, active: !t.active } : t)));
+  const setKeywords = (id: string, csv: string) => save(tags.map((t) => (t.id === id ? { ...t, matchKeywords: csv.split(',').map((s) => s.trim()).filter(Boolean) } : t)));
   const remove = (id: string) => {
     if (usedCount(id) > 0) { window.alert('This tag is used on some leads. Archive it instead of deleting.'); return; }
     if (window.confirm('Delete this tag?')) save(tags.filter((t) => t.id !== id));
@@ -1080,12 +1163,15 @@ const InterestTagManager: React.FC<{ client: Client; businessType: string; clien
       {tags.length > 0 && (
         <div className="space-y-2 mb-4">
           {tags.map((t) => (
-            <div key={t.id} className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 ${t.active ? 'border-black/5 dark:border-white/10' : 'border-black/5 dark:border-white/10 opacity-60'}`}>
-              <input type="color" value={t.color} onChange={(e) => recolor(t.id, e.target.value)} className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent p-0" aria-label="Tag colour" />
-              <input value={t.name} onChange={(e) => rename(t.id, e.target.value)} className="flex-1 min-w-[120px] bg-transparent text-sm font-semibold text-[#001d21] dark:text-[#faf6ed] border border-transparent hover:border-black/10 focus:border-[#fcb632] rounded px-2 py-1 outline-none" />
-              {usedCount(t.id) > 0 && <span className="text-[10px] text-[#5b7175] dark:text-slate-400">{usedCount(t.id)} lead{usedCount(t.id) > 1 ? 's' : ''}</span>}
-              <button type="button" onClick={() => toggle(t.id)} className={`text-[10px] font-bold px-2 py-1 rounded-full ${t.active ? 'bg-emerald-100 text-emerald-700' : 'bg-black/5 dark:bg-white/10 text-[#5b7175]'}`}>{t.active ? 'Active' : 'Archived'}</button>
-              <button type="button" onClick={() => remove(t.id)} className="text-[#5b7175] hover:text-rose-600" aria-label="Delete tag"><Trash2 className="w-3.5 h-3.5" /></button>
+            <div key={t.id} className={`rounded-xl border px-3 py-2 ${t.active ? 'border-black/5 dark:border-white/10' : 'border-black/5 dark:border-white/10 opacity-60'}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="color" value={t.color} onChange={(e) => recolor(t.id, e.target.value)} className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent p-0" aria-label="Tag colour" />
+                <input value={t.name} onChange={(e) => rename(t.id, e.target.value)} className="flex-1 min-w-[120px] bg-transparent text-sm font-semibold text-[#001d21] dark:text-[#faf6ed] border border-transparent hover:border-black/10 focus:border-[#fcb632] rounded px-2 py-1 outline-none" />
+                {usedCount(t.id) > 0 && <span className="text-[10px] text-[#5b7175] dark:text-slate-400">{usedCount(t.id)} lead{usedCount(t.id) > 1 ? 's' : ''}</span>}
+                <button type="button" onClick={() => toggle(t.id)} className={`text-[10px] font-bold px-2 py-1 rounded-full ${t.active ? 'bg-emerald-100 text-emerald-700' : 'bg-black/5 dark:bg-white/10 text-[#5b7175]'}`}>{t.active ? 'Active' : 'Archived'}</button>
+                <button type="button" onClick={() => remove(t.id)} className="text-[#5b7175] hover:text-rose-600" aria-label="Delete tag"><Trash2 className="w-3.5 h-3.5" /></button>
+              </div>
+              <input value={(t.matchKeywords || []).join(', ')} onChange={(e) => setKeywords(t.id, e.target.value)} placeholder="Auto-tag words (e.g. Baikunthpuram, GHI) — comma separated" className="mt-1.5 w-full bg-[#faf6ed] dark:bg-white/5 border border-black/5 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] outline-none focus:border-[#fcb632]" />
             </div>
           ))}
         </div>

@@ -13,6 +13,8 @@ export interface InterestTag {
     code?: string;     // optional short code
     color: string;     // hex, for the badge
     active: boolean;    // archived tags (active:false) stay on old leads, not offered for new ones
+    /** L1-c: a lead whose source / campaign / name contains any of these words gets this tag automatically. */
+    matchKeywords?: string[];
 }
 
 // --- Core Types ---
