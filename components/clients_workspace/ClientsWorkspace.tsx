@@ -333,7 +333,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           ) : screen === 'team' ? (
             <TeamScreen members={extras?.members || []} loading={loadingExtras} clientName={client.name} />
           ) : screen === 'access' ? (
-            <AccessScreen client={client} businessType={businessType} members={extras?.members || []} loading={loadingExtras} />
+            <AccessScreen client={client} businessType={businessType} members={extras?.members || []} loading={loadingExtras} onUpdateClient={onUpdateClient} />
           ) : screen === 'sources' ? (
             <LeadSourcesScreen leads={clientLeads} custWord={custWord} />
           ) : screen === 'reports' ? (
@@ -1208,7 +1208,27 @@ const MODULE_CATALOG: [string, string][] = [
   ['team', 'Team'], ['sources', 'Lead Sources'], ['reports', 'Reports'], ['calendar', 'Calendar'],
 ];
 
-const AccessScreen: React.FC<{ client: Client; businessType: string; members: { name: string; phone: string; role: string }[]; loading: boolean }> = ({ client, businessType, members, loading }) => {
+// Part M (M2): powers the Super Admin can hand to the Client Admin. Webhooks stay Techinfigo-only (not listed).
+const DELEGATABLE_POWERS: { key: string; label: string; desc: string; risky?: boolean }[] = [
+  { key: 'editRolePerms', label: 'Edit role permissions', desc: 'Change what each staff role can do (within your limits).' },
+  { key: 'manageTags', label: 'Manage property / interest tags', desc: 'Add, rename or archive their own tags.' },
+  { key: 'leadAssignment', label: 'Lead assignment rules', desc: 'Decide how new leads are shared among staff.' },
+  { key: 'bookingSettings', label: 'Booking / calendar settings', desc: 'Change visit / appointment settings.' },
+  { key: 'whatsappAlerts', label: 'WhatsApp alert settings', desc: 'Turn their own alerts on/off.' },
+  { key: 'leadSourcesView', label: 'Lead Sources view', desc: 'See their connected lead sources (read-only).' },
+  { key: 'staffDownload', label: 'Allow staff to download / export', desc: 'Let staff export lead lists.', risky: true },
+  { key: 'staffDelete', label: 'Allow staff to delete', desc: 'Let staff delete leads.', risky: true },
+  { key: 'seeFullPhone', label: 'See full phone numbers', desc: 'Show full numbers to staff.', risky: true },
+];
+
+const AccessScreen: React.FC<{ client: Client; businessType: string; members: { name: string; phone: string; role: string }[]; loading: boolean; onUpdateClient?: (client: Client) => void }> = ({ client, businessType, members, loading, onUpdateClient }) => {
+  const powers = client.delegatedPowers || {};
+  const setPower = (key: string, label: string, on: boolean, risky?: boolean) => {
+    if (!onUpdateClient) return;
+    if (risky && on && !window.confirm(`Let the client manage "${label}" themselves? This is a sensitive power.`)) return;
+    const entry = { id: `act-pow-${Date.now()}`, action: `Power "${label}" → ${on ? 'Client Admin can manage' : 'Only Techinfigo'}`, timestamp: new Date().toISOString(), icon: 'note' as const };
+    onUpdateClient({ ...client, delegatedPowers: { ...powers, [key]: on }, recentActivity: [entry, ...(client.recentActivity || [])].slice(0, 200) });
+  };
   const features = (client.portal?.features || []).map((f) => f.toLowerCase());
   const limits = client.portal?.limits || {};
   const moduleOn = (key: string) => key === 'leads' || features.some((f) => f.includes(key));
@@ -1253,6 +1273,29 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
           <div><span className="text-[#5b7175] dark:text-slate-400 text-xs block">Team members</span><span className="font-bold">{limits.maxTeam ?? '—'}</span></div>
           <div><span className="text-[#5b7175] dark:text-slate-400 text-xs block">Site team</span><span className="font-bold">{limits.maxSiteTeam ?? '—'}</span></div>
           <div><span className="text-[#5b7175] dark:text-slate-400 text-xs block">Call numbers</span><span className="font-bold">{limits.callNumbers ?? '—'}</span></div>
+        </div>
+      </div>
+
+      {/* Delegated powers (M2) */}
+      <div className={`${card} p-5`}>
+        <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-1">Delegated powers</p>
+        <p className="text-[11px] text-[#5b7175] dark:text-slate-400 mb-3">Choose what the client can manage themselves. Everything else stays with Techinfigo. Webhooks are always Techinfigo-only.</p>
+        <div className="space-y-2">
+          {DELEGATABLE_POWERS.map((pw) => {
+            const on = !!powers[pw.key];
+            return (
+              <div key={pw.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/5 dark:border-white/10 px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#001d21] dark:text-[#faf6ed]">{pw.label} {pw.risky && <span className="text-[9px] font-bold text-rose-600 align-middle">RISKY</span>}</p>
+                  <p className="text-[11px] text-[#5b7175] dark:text-slate-400">{pw.desc}</p>
+                </div>
+                <div className="flex rounded-lg border border-black/10 dark:border-white/15 overflow-hidden text-[11px] font-bold shrink-0">
+                  <button type="button" disabled={!onUpdateClient} onClick={() => setPower(pw.key, pw.label, false)} className={`px-2.5 py-1.5 ${!on ? 'bg-[#001d21] text-[#faf6ed] dark:bg-[#fcb632] dark:text-[#001d21]' : 'text-[#5b7175]'}`}>Only Techinfigo</button>
+                  <button type="button" disabled={!onUpdateClient} onClick={() => setPower(pw.key, pw.label, true, pw.risky)} className={`px-2.5 py-1.5 ${on ? 'bg-emerald-600 text-white' : 'text-[#5b7175]'}`}>Client can manage</button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

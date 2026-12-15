@@ -339,6 +339,9 @@ export interface Client {
     /** Part L (L1): this client's property / treatment / course / product tags.
      *  Managed in Client Settings. Archived tags stay on old leads but aren't offered for new ones. */
     interestTagDefs?: InterestTag[];
+    /** Part M (M2): which powers the Client Admin may manage themselves.
+     *  key → true means "Client Admin can manage"; missing/false means "Only Techinfigo". */
+    delegatedPowers?: Record<string, boolean>;
     /** Access credentials vault for handover (plain text — sensitive). */
     accessCredentials?: AccessCredential[];
     convertedFromLeadId?: string;
