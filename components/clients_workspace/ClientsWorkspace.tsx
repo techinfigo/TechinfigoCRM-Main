@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDismiss } from '../../hooks/useDismiss';
 import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
-import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
+import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
 
 /**
  * Phase 4 — Clients workspace (Option C: teal band + cards, light & dark).
@@ -335,7 +335,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           ) : screen === 'access' ? (
             <AccessScreen client={client} businessType={businessType} members={extras?.members || []} loading={loadingExtras} onUpdateClient={onUpdateClient} />
           ) : screen === 'sources' ? (
-            <LeadSourcesScreen leads={clientLeads} custWord={custWord} />
+            <LeadSourcesScreen leads={clientLeads} custWord={custWord} clientId={client.id} />
           ) : screen === 'reports' ? (
             <ReportsScreen metrics={m} businessType={businessType} custWord={custWord} clientName={client.name} clientLeads={clientLeads} tagDefs={client.interestTagDefs || []} />
           ) : screen === 'settings' ? (
@@ -847,7 +847,28 @@ const TeamScreen: React.FC<{ members: { name: string; phone: string; role: strin
 );
 
 // ---------------- Lead Sources screen (where leads come from + how they convert) ----------------
-const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string }> = ({ leads, custWord }) => {
+const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string; clientId?: string }> = ({ leads, custWord, clientId }) => {
+  // Super Admin controls: the raw lead-capture link + a Send test lead button.
+  const [token, setToken] = useState<string>('');
+  const [copied, setCopied] = useState(false);
+  const [testState, setTestState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  useEffect(() => {
+    let alive = true;
+    if (clientId) getPortalWebhook(clientId).then((t) => { if (alive) setToken(t || ''); }).catch(() => { if (alive) setToken(''); });
+    return () => { alive = false; };
+  }, [clientId]);
+  const hookUrl = token ? `https://www.techinfigo.com/api/hooks/in/${token}` : '';
+  const copy = async () => { if (!hookUrl) return; try { await navigator.clipboard.writeText(hookUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } };
+  const sendTest = async () => {
+    if (!hookUrl) return;
+    setTestState('sending');
+    try {
+      const body = new URLSearchParams({ name: 'Test Lead', phone: '9000000000', email: 'test@techinfigo.com', message: 'Test lead from CRM Lead Sources.', source: 'Test', test: '1' });
+      const r = await fetch(hookUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+      setTestState(r.ok ? 'sent' : 'error');
+    } catch { setTestState('error'); }
+  };
+
   const rows = useMemo(() => {
     const map = new Map<string, { total: number; converted: number }>();
     for (const l of leads) {
@@ -861,10 +882,38 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string }> = ({ lead
   }, [leads]);
   const max = rows[0]?.total || 1;
 
-  if (leads.length === 0) return <EmptyState title="No leads yet" sub="When leads come in, this shows which sources (Google, WhatsApp, walk-in, etc.) bring the most and which convert best." />;
+  const webhookCard = (
+    <div className="rounded-2xl bg-[#001d21] text-[#faf6ed] p-5 mb-4 shadow-sm">
+      <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-[#fcb632]"><Phone className="w-3.5 h-3.5" /> Lead-capture link (Super Admin)</p>
+      <p className="mt-1 text-xs text-[#faf6ed]/55">Paste this into the client&rsquo;s website form, Zapier, Google Ads or any tool. Then send a test to confirm it works.</p>
+      {hookUrl ? (
+        <>
+          <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2">
+            <code className="flex-1 min-w-0 rounded-xl bg-[#002a2f] ring-1 ring-white/10 px-3 py-2.5 text-xs overflow-x-auto whitespace-nowrap">{hookUrl}</code>
+            <button type="button" onClick={copy} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#fcb632] text-[#001d21] font-black px-4 py-2.5 text-sm shrink-0">{copied ? <><Check className="w-4 h-4" strokeWidth={2.6} /> Copied</> : 'Copy link'}</button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+            <button type="button" onClick={sendTest} disabled={testState === 'sending'} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 text-white font-black px-4 py-2.5 text-sm disabled:opacity-60">{testState === 'sending' ? 'Sending…' : <><Check className="w-4 h-4" strokeWidth={2.6} /> Send test lead</>}</button>
+            {testState === 'sent' && <span className="text-sm font-bold text-emerald-300">Test sent — it won&rsquo;t show or count in leads.</span>}
+            {testState === 'error' && <span className="text-sm font-bold text-rose-300">Couldn&rsquo;t send — try again.</span>}
+          </div>
+        </>
+      ) : (
+        <p className="mt-3 rounded-xl bg-[#002a2f] px-3 py-2.5 text-sm text-[#faf6ed]/70">Loading the link…</p>
+      )}
+    </div>
+  );
+
+  if (leads.length === 0) return (
+    <div className="max-w-3xl mx-auto">
+      {webhookCard}
+      <EmptyState title="No leads yet" sub="Connect a source above and send a test. When leads come in, this shows which sources bring the most and which convert best." />
+    </div>
+  );
 
   return (
     <div className="max-w-3xl mx-auto">
+      {webhookCard}
       <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">Where leads come from · {rows.length} source{rows.length === 1 ? '' : 's'}</p>
       <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm divide-y divide-black/5 dark:divide-white/5">
         {rows.map((r, i) => (
