@@ -315,59 +315,61 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           ) : screen !== 'dashboard' ? (
             <ComingSoon label={menu.find((x) => x.id === screen)?.label || ''} client={client.name} />
           ) : (
-            <div className="max-w-5xl mx-auto space-y-5">
-              {/* Today's work */}
-              <div>
-                <p className={seclbl}>Today&rsquo;s work</p>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <Kpi n={m.callPending} label="Call pending" cls={kpi} danger={m.callPending > 0} />
-                  <Kpi n={m.followToday} label="Follow-ups" cls={kpi} />
-                  <Kpi n={m.apptToday} label="Appointments" cls={kpi} />
-                  <Kpi n={m.notVisited} label="Not Visited" cls={kpi} danger={m.notVisited > 0} />
+            /* J2: premium Clients dashboard (Option B — command grid). Same data, polished look. */
+            <div className="max-w-5xl mx-auto">
+              {/* Header band */}
+              <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-11 h-11 rounded-[13px] bg-[#fcb632] text-[#001d21] grid place-items-center font-black text-lg shrink-0">{client.name.charAt(0).toUpperCase()}</div>
+                  <div>
+                    <div className="text-[22px] font-extrabold text-[#001d21] dark:text-white tracking-tight leading-tight">{client.name}</div>
+                    <div className="text-[12px] text-[#5b7175] dark:text-slate-400 font-medium capitalize">{businessType} · Client CRM</div>
+                  </div>
                 </div>
+                <div className="rounded-full bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 px-4 py-2 text-[13px] font-semibold text-[#001d21] dark:text-[#faf6ed]">This month · <span className="text-[#c88a00] dark:text-[#fcb632]">{new Date().toLocaleDateString('en-IN', { month: 'long' })}</span></div>
+              </div>
+
+              {/* Today's work */}
+              <SecLabel>Today&rsquo;s work</SecLabel>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-6">
+                <BTile label="Call pending" value={m.callPending} hot={m.callPending > 0} />
+                <BTile label="Follow-ups" value={m.followToday} />
+                <BTile label="Appointments" value={m.apptToday} />
+                <BTile label="Not visited" value={m.notVisited} hot={m.notVisited > 0} />
               </div>
 
               {/* Business this month */}
-              <div>
-                <p className={seclbl}>Business this month</p>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <Kpi n={m.monthLeadsCount} label="Leads" cls={kpi} />
-                  <Kpi n={m.converted} label={custWord} cls={kpi} />
-                  <Kpi text={loadingExtras ? '…' : inr(m.salesMonth)} label="Sales" cls={kpi} />
-                  <Kpi text={`${m.convRate}%`} label="Conversion" cls={kpi} />
-                </div>
+              <SecLabel>Business this month</SecLabel>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-6">
+                <BTile label="Leads" value={m.monthLeadsCount} />
+                <BTile label={custWord} value={m.converted} />
+                <BTile label="Sales" value={loadingExtras ? '…' : inr(m.salesMonth)} />
+                <BTile label="Conversion" value={`${m.convRate}%`} />
               </div>
 
-              {/* Conversion funnel */}
-              <div>
-                <p className={seclbl}>Conversion funnel</p>
-                <div className={`${card} p-4`}>
-                  <Funnel m={m} businessType={businessType} custWord={custWord} />
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4">
-                {/* Lead sources */}
-                <div className={`${card} p-4`}>
-                  <p className={seclbl}>Lead sources</p>
+              {/* Main grid: funnel + sources | alerts */}
+              <div className="grid lg:grid-cols-[1fr_320px] gap-4">
+                <div className={`${card} p-5`}>
+                  <SecLabel>Conversion funnel</SecLabel>
+                  <BFunnel m={m} />
+                  <div className="mt-6"><SecLabel>Lead sources</SecLabel></div>
                   {m.sources.length === 0 ? <p className="text-sm text-[#5b7175] dark:text-slate-400">No leads yet.</p> : m.sources.map((s, i) => (
-                    <div key={s.source} className={`flex items-center justify-between py-2 text-sm ${i < m.sources.length - 1 ? 'border-b border-black/5 dark:border-white/5' : ''}`}>
-                      <span className="truncate">{s.source}</span>
-                      <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${i === 0 ? 'bg-[#fcb632] text-[#001d21]' : 'bg-black/5 dark:bg-white/10'}`}>{s.count}</span>
+                    <div key={s.source} className={`flex items-center justify-between py-2.5 text-sm font-medium ${i < m.sources.length - 1 ? 'border-b border-black/5 dark:border-white/5' : ''}`}>
+                      <span className="truncate text-[#001d21] dark:text-[#faf6ed]">{s.source}</span>
+                      <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${i === 0 ? 'bg-[#fcb632] text-[#001d21]' : 'bg-black/5 dark:bg-white/10 text-[#001d21] dark:text-[#faf6ed]'}`}>{s.count}</span>
                     </div>
                   ))}
                 </div>
 
-                {/* Alerts */}
-                <div>
-                  <p className={seclbl}>Alerts</p>
+                <div className={`${card} p-5`}>
+                  <SecLabel>Alerts</SecLabel>
                   {m.alerts.length === 0 ? (
-                    <div className={`${card} p-4 text-sm font-semibold text-emerald-600`}>✓ All clear today.</div>
+                    <div className="text-sm font-semibold text-emerald-600">✓ All clear today.</div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       {m.alerts.map((a, i) => (
-                        <div key={i} className="rounded-2xl bg-white dark:bg-[#002a2f] border-l-4 border-[#ef4444] shadow-sm px-3.5 py-2.5 text-sm font-semibold text-[#b42121] dark:text-[#ffc9c9] flex items-center gap-2">
-                          <AlertTriangle className="w-4 h-4 shrink-0" /> {a}
+                        <div key={i} className="flex items-start gap-2.5 text-[13px] font-semibold text-[#b42121] dark:text-[#ffc9c9]">
+                          <span className="w-2 h-2 rounded-full bg-[#ef4444] mt-1.5 shrink-0" /> {a}
                         </div>
                       ))}
                     </div>
@@ -375,7 +377,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
                 </div>
               </div>
 
-              <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-2">Showing {client.name}&rsquo;s own CRM data only. Leads come from this client&rsquo;s pipeline; money &amp; {custWord.toLowerCase()} come from their portal.{loadingExtras && <span className="inline-flex items-center gap-1 ml-1"><Loader2 className="w-3 h-3 animate-spin" /> loading…</span>}</p>
+              <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-5">Showing {client.name}&rsquo;s own CRM data only.{loadingExtras && <span className="inline-flex items-center gap-1 ml-1"><Loader2 className="w-3 h-3 animate-spin" /> loading…</span>}</p>
             </div>
           )}
         </main>
@@ -395,6 +397,43 @@ const Kpi: React.FC<{ n?: number; text?: string; label: string; cls: string; dan
     <div className="text-[11px] font-semibold text-[#5b7175] dark:text-slate-400 mt-0.5">{label}</div>
   </div>
 );
+
+// J2 (Option B) — premium dashboard building blocks (light + dark polished).
+const SecLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="flex items-center gap-2.5 mb-3">
+    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5b7175] dark:text-slate-400">{children}</span>
+    <span className="flex-1 h-px bg-black/5 dark:bg-white/10" />
+  </div>
+);
+
+const BTile: React.FC<{ label: string; value: React.ReactNode; hot?: boolean }> = ({ label, value, hot }) => (
+  <div className={`rounded-2xl border shadow-sm p-4 ${hot ? 'border-[#fcb632]/60 bg-[#fcb632]/[0.07] dark:bg-[#fcb632]/10' : 'border-black/5 dark:border-white/10 bg-white dark:bg-[#002a2f]'}`}>
+    <div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">{label}</div>
+    <div className="text-[30px] leading-none font-extrabold text-[#001d21] dark:text-[#faf6ed] mt-2">{value}</div>
+  </div>
+);
+
+const BFunnel: React.FC<{ m: Metrics }> = ({ m }) => {
+  const f = m.funnel;
+  const max = Math.max(1, f.total);
+  const rows: [string, number, boolean][] = [
+    ['All leads', f.total, false], ['Contacted', f.contacted, false],
+    ['Visited', f.visit, false], ['Booked', f.booked, false], ['Lost', f.lost, true],
+  ];
+  return (
+    <div className="space-y-3">
+      {rows.map(([label, v, lost]) => (
+        <div key={label} className="flex items-center gap-3">
+          <span className="text-[13px] font-semibold w-[72px] shrink-0 text-[#001d21] dark:text-[#faf6ed]">{label}</span>
+          <span className="flex-1 h-6 rounded-lg bg-black/[0.04] dark:bg-white/5 overflow-hidden">
+            <i className={`block h-full rounded-lg ${lost ? 'bg-[#ef4444]/55' : 'bg-[#fcb632]'}`} style={{ width: `${Math.round((v / max) * 100)}%` }} />
+          </span>
+          <span className="text-[14px] font-extrabold w-7 text-right text-[#001d21] dark:text-white">{v}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 const ComingSoon: React.FC<{ label: string; client: string }> = ({ label, client }) => (
   <EmptyState title={`${label} — coming soon`} sub={`We're building ${label} for the Clients workspace. For now, use ${client}'s portal or the My Agency screens.`} />
