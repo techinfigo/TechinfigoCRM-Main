@@ -187,7 +187,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
   ];
 
   const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm';
-  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border-l-4 border-[#fcb632] shadow-sm px-4 py-3 text-center';
+  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4';
   const seclbl = 'text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-2';
 
   // Module (f): search filter across the current list.
@@ -393,8 +393,8 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
 
 const Kpi: React.FC<{ n?: number; text?: string; label: string; cls: string; danger?: boolean }> = ({ n, text, label, cls, danger }) => (
   <div className={cls}>
-    <div className={`text-2xl font-black ${danger ? 'text-[#ef4444]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{text ?? (n ?? 0)}</div>
-    <div className="text-[11px] font-semibold text-[#5b7175] dark:text-slate-400 mt-0.5">{label}</div>
+    <div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">{label}</div>
+    <div className={`text-[28px] leading-none font-extrabold mt-2 ${danger ? 'text-[#ef4444]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{text ?? (n ?? 0)}</div>
   </div>
 );
 
@@ -619,7 +619,7 @@ const BookingsScreen: React.FC<{ leads: Lead[]; businessType: string }> = ({ lea
   const missed = booked.filter((x) => x.date < tKey && !isConv(x.l));
   const done = booked.filter((x) => isConv(x.l));
 
-  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border-t-4 border-[#fcb632] shadow-sm px-3 py-3 text-center';
+  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4';
   const Row: React.FC<{ x: { l: Lead; date: string } }> = ({ x }) => (
     <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm px-3.5 py-3">
       <div className="min-w-0 flex-1">
@@ -674,7 +674,7 @@ const FollowupsScreen: React.FC<{ leads: Lead[] }> = ({ leads }) => {
   const today = items.filter((x) => x.day === tKey);
   const upcoming = items.filter((x) => x.day > tKey);
 
-  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border-t-4 border-[#fcb632] shadow-sm px-3 py-3 text-center';
+  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4';
   const Row: React.FC<{ x: { l: Lead; when: string } }> = ({ x }) => {
     const note = lastNote(x.l);
     return (
@@ -905,7 +905,7 @@ const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord
     try { await navigator.clipboard.writeText(shareText); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* ignore */ }
   };
 
-  const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border-t-4 border-[#fcb632] shadow-sm px-4 py-4';
+  const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm px-4 py-4';
   return (
     <div className="max-w-3xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
