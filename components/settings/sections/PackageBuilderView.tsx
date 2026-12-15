@@ -1,11 +1,12 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { AppSettings, FeatureKey, PermissionAction, ServicePackageTemplate, PackageTaskRow } from '../../../types';
+import { AppSettings, FeatureKey, PermissionAction, ServicePackageTemplate, PackageTaskRow, Client, SavedPackage, PackageLine, BillReminder, AgreedService } from '../../../types';
 import { SettingsSectionCard } from '../SettingsSectionCard';
 import { Input } from '../../common/Input';
 import { Button } from '../../common/Button';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Package } from 'lucide-react';
 import { DEFAULT_RATES, priceTier, teamCostPerHour, type PackageTier, type TierPricing } from '../../../selectors/packagePricing';
 import { DEFAULT_TEMPLATES, freshTemplate } from '../../../selectors/packageTemplates';
+import { getDocumentType } from '../../../selectors/clientBilling';
 
 /**
  * Part K (K2 + K3) — Package Builder: edit a service template's tasks and see
@@ -17,6 +18,10 @@ interface Props {
   appSettings: AppSettings;
   onSaveSettings: (settings: AppSettings) => void;
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
+  clients?: Client[];
+  onUpdateClient?: (client: Client) => void;
+  onCreateQuotation?: (data: { clientId?: string; title: string; content: string; budget: string }) => void;
+  currentUserName?: string;
 }
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -27,7 +32,7 @@ const TIERS: { key: PackageTier; label: string }[] = [
   { key: 'growth', label: 'Growth' },
 ];
 
-export const PackageBuilderView: React.FC<Props> = ({ appSettings, onSaveSettings, hasPermission }) => {
+export const PackageBuilderView: React.FC<Props> = ({ appSettings, onSaveSettings, hasPermission, clients = [], onUpdateClient, onCreateQuotation, currentUserName }) => {
   const canManage = hasPermission('adminSettings', 'canManage');
   const rates = appSettings.packaging?.rates ?? DEFAULT_RATES;
 
@@ -37,6 +42,13 @@ export const PackageBuilderView: React.FC<Props> = ({ appSettings, onSaveSetting
   const [changed, setChanged] = useState(false);
   const [marginOverride, setMarginOverride] = useState<number>(rates.targetMargin);
   const [tryPrice, setTryPrice] = useState<Record<PackageTier, string>>({ starter: '', business: '', growth: '' });
+
+  // K4 — Build a package for a client/enquiry.
+  const [buildClientId, setBuildClientId] = useState<string>('');
+  const [picked, setPicked] = useState<Record<string, PackageTier>>({}); // templateId -> tier
+  const [bundleAmt, setBundleAmt] = useState<string>('');
+  const [bundleOn, setBundleOn] = useState<'Monthly' | 'One-Time'>('Monthly');
+  const [buildMsg, setBuildMsg] = useState<string>('');
 
   useEffect(() => {
     const t = appSettings.packaging?.templates?.length ? appSettings.packaging.templates : DEFAULT_TEMPLATES;
@@ -92,6 +104,28 @@ export const PackageBuilderView: React.FC<Props> = ({ appSettings, onSaveSetting
     TIERS.forEach(({ key }) => { out[key] = priceTier(selected.rows, key, rates, marginOverride); });
     return out;
   }, [selected, rates, marginOverride]);
+
+  // K4 — the built package from the current picks (real prices at target margin).
+  const build = useMemo(() => {
+    const lines: (PackageLine & { tier: PackageTier; cost: number })[] = [];
+    for (const t of templates) {
+      const tier = picked[t.id];
+      if (!tier) continue;
+      const p = priceTier(t.rows, tier, rates);
+      lines.push({ templateId: t.id, name: `${t.name} — ${tier[0].toUpperCase()}${tier.slice(1)}`, billing: t.billing, price: p.price, tier, cost: p.cost });
+    }
+    const monthly = lines.filter((l) => l.billing === 'Monthly');
+    const oneTime = lines.filter((l) => l.billing === 'One-Time');
+    const monthlyGross = monthly.reduce((a, l) => a + l.price, 0);
+    const oneTimeGross = oneTime.reduce((a, l) => a + l.price, 0);
+    const disc = Math.max(0, Number(bundleAmt) || 0);
+    const monthlyNet = Math.max(0, monthlyGross - (bundleOn === 'Monthly' ? disc : 0));
+    const oneTimeNet = Math.max(0, oneTimeGross - (bundleOn === 'One-Time' ? disc : 0));
+    const totalCost = lines.reduce((a, l) => a + l.cost, 0);
+    const totalNet = monthlyNet + oneTimeNet;
+    const margin = totalNet > 0 ? (totalNet - totalCost) / totalNet : 0;
+    return { lines, monthly, oneTime, monthlyGross, oneTimeGross, monthlyNet, oneTimeNet, totalCost, totalNet, margin, disc };
+  }, [templates, picked, rates, bundleAmt, bundleOn]);
 
   if (!selected || !pricing) {
     return (
@@ -240,6 +274,144 @@ export const PackageBuilderView: React.FC<Props> = ({ appSettings, onSaveSetting
         <div className="mt-5 flex justify-end">
           <Button onClick={handleSave} disabled={!changed || !canManage}>{changed ? 'Save templates' : 'Saved'}</Button>
         </div>
+      </SettingsSectionCard>
+
+      {/* K4 — Build a package for a client / enquiry */}
+      <SettingsSectionCard title="Build a package for a client / enquiry" description="Pick the services, choose a tier, and turn it into a quotation or start the service.">
+        <div className="grid gap-3 sm:grid-cols-2 mb-4">
+          <div>
+            <label className="block text-xs font-semibold text-text-muted mb-1">Client (optional)</label>
+            <select value={buildClientId} onChange={(e) => setBuildClientId(e.target.value)}
+              className="w-full p-2 bg-bg-base dark:bg-bg-muted border border-border-base dark:border-border-muted rounded-md text-sm">
+              <option value="">Just a quote / enquiry</option>
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {/* Pick services + tier */}
+        <div className="space-y-2">
+          {templates.map((t) => {
+            const tier = picked[t.id];
+            return (
+              <div key={t.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border-base dark:border-border-muted px-3 py-2">
+                <label className="flex items-center gap-2 flex-1 min-w-[160px] cursor-pointer">
+                  <input type="checkbox" checked={!!tier} onChange={(e) => setPicked((p) => { const n = { ...p }; if (e.target.checked) n[t.id] = 'business'; else delete n[t.id]; return n; })} className="h-4 w-4" />
+                  <span className="text-sm font-semibold">{t.name}</span>
+                  <span className="text-[11px] text-text-muted">{t.billing === 'Monthly' ? '/month' : 'one-time'}</span>
+                </label>
+                {tier && (
+                  <div className="flex items-center gap-1">
+                    {TIERS.map(({ key, label }) => (
+                      <button key={key} type="button" onClick={() => setPicked((p) => ({ ...p, [t.id]: key }))}
+                        className={`px-2 py-1 rounded text-xs font-semibold border ${tier === key ? 'border-premium-accent bg-premium-accent/10 text-premium-accent' : 'border-border-base dark:border-border-muted text-text-muted'}`}>
+                        {label}
+                      </button>
+                    ))}
+                    <span className="ml-2 text-sm font-bold">{inr(priceTier(t.rows, tier, rates).price)}</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {build.lines.length > 0 && (
+          <>
+            {/* Bundle discount */}
+            <div className="mt-4 flex flex-wrap items-end gap-3">
+              <div>
+                <label className="block text-[11px] text-text-muted mb-1">Bundle discount (₹)</label>
+                <input type="number" value={bundleAmt} onChange={(e) => setBundleAmt(e.target.value)} placeholder="0"
+                  className="w-28 bg-bg-base dark:bg-bg-muted border border-border-base dark:border-border-muted rounded px-2 py-1.5 text-sm" />
+              </div>
+              <div className="flex gap-1">
+                {(['Monthly', 'One-Time'] as const).map((b) => (
+                  <button key={b} type="button" onClick={() => setBundleOn(b)}
+                    className={`px-2.5 py-1.5 rounded text-xs font-semibold border ${bundleOn === b ? 'border-premium-accent bg-premium-accent/10 text-premium-accent' : 'border-border-base dark:border-border-muted text-text-muted'}`}>
+                    off {b.toLowerCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Totals */}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl bg-bg-base dark:bg-bg-muted border border-border-base dark:border-border-muted p-3">
+                {build.monthlyGross > 0 && <div className="flex justify-between text-sm"><span className="text-text-muted">Monthly</span><span className="font-bold">{inr(build.monthlyNet)}/mo</span></div>}
+                {build.oneTimeGross > 0 && <div className="flex justify-between text-sm mt-1"><span className="text-text-muted">One-time</span><span className="font-bold">{inr(build.oneTimeNet)}</span></div>}
+                <p className="text-[11px] text-text-muted mt-1">Before GST. Ad budget, domain, hosting and paid tools are extra (client pays directly).</p>
+              </div>
+              <div className="rounded-xl border border-border-base dark:border-border-muted p-3 text-xs">
+                <div className="flex justify-between"><span className="text-text-muted">Your cost</span><span>{inr(build.totalCost)}</span></div>
+                <div className="flex justify-between mt-1"><span className="text-text-muted">Margin</span><span className={`font-semibold ${build.margin < rates.minMargin ? 'text-rose-600' : 'text-emerald-600'}`}>{pct(build.margin)}</span></div>
+                {build.margin < rates.minMargin && <p className="mt-1 text-[11px] font-semibold text-rose-600">Below your minimum margin ({pct(rates.minMargin)}).</p>}
+                <p className="text-[10px] text-text-muted mt-1">Internal only — never shown to the client.</p>
+              </div>
+            </div>
+
+            {buildMsg && <p className="mt-3 text-sm font-semibold text-emerald-600">{buildMsg}</p>}
+
+            <div className="mt-4 flex flex-wrap gap-2 justify-end">
+              <Button variant="secondary" size="sm" disabled={!canManage} onClick={() => {
+                const name = window.prompt('Save this package as (name to reuse later):', '');
+                if (name === null) return;
+                const pkg: SavedPackage = {
+                  id: `pkg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                  name: name.trim() || 'Package',
+                  clientId: buildClientId || undefined,
+                  lines: build.lines.map((l) => ({ templateId: l.templateId, name: l.name, billing: l.billing, price: l.price })),
+                  bundleDiscount: build.disc > 0 ? { amount: build.disc, on: bundleOn } : undefined,
+                  createdAt: new Date().toISOString(),
+                  createdBy: currentUserName || 'System',
+                };
+                const list = appSettings.packaging?.savedPackages ?? [];
+                onSaveSettings({ ...appSettings, packaging: { ...(appSettings.packaging || {}), savedPackages: [pkg, ...list].slice(0, 200) } });
+                setBuildMsg(`Saved package "${pkg.name}".`);
+              }}>Save package</Button>
+
+              {onCreateQuotation && (
+                <Button variant="secondary" size="sm" disabled={!canManage} onClick={() => {
+                  // Client-safe scope: service names + prices only (no hours/costs/margin).
+                  const scope = build.lines.map((l) => `• ${l.name} — ${inr(l.price)}${l.billing === 'Monthly' ? ' / month' : ' (one-time)'}`).join('\n');
+                  const totals = [
+                    build.monthlyNet > 0 ? `Monthly: ${inr(build.monthlyNet)} / month` : '',
+                    build.oneTimeNet > 0 ? `One-time: ${inr(build.oneTimeNet)}` : '',
+                  ].filter(Boolean).join('\n');
+                  const content = [
+                    'Scope of work:', scope, '', totals, '',
+                    'Prices are before GST. GST is charged as applicable.',
+                    'Ad budget, domain, hosting and paid tools are extra and paid by the client directly.',
+                    'Payment terms: as agreed. Valid for 15 days.',
+                  ].join('\n');
+                  const cname = clients.find((c) => c.id === buildClientId)?.name;
+                  onCreateQuotation({ clientId: buildClientId || undefined, title: `Quotation${cname ? ` — ${cname}` : ''}`, content, budget: inr(build.totalNet) });
+                  setBuildMsg('Draft quotation created — find it in Proposals.');
+                }}>Make quotation</Button>
+              )}
+
+              {buildClientId && onUpdateClient && (
+                <Button size="sm" disabled={!canManage} onClick={() => {
+                  const client = clients.find((c) => c.id === buildClientId);
+                  if (!client) return;
+                  const now = new Date();
+                  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                  const dueDate = new Date(endOfMonth.getTime() - endOfMonth.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                  const gst = getDocumentType(client) === 'GST Invoice';
+                  const stamp = `${Date.now()}`;
+                  const services: AgreedService[] = build.lines.map((l, i) => ({ id: `svc-${stamp}-${i}`, name: l.name, cost: l.price, billingType: l.billing, startDate: now.toISOString().slice(0, 10) }));
+                  const reminders: BillReminder[] = build.lines.map((l, i) => ({ id: `br-${stamp}-${i}`, serviceName: l.name, amount: l.price, gst, billingType: l.billing, dueDate, createdAt: now.toISOString(), createdBy: currentUserName || 'System', status: 'open', lastMonth: now.toISOString().slice(0, 7) }));
+                  onUpdateClient({ ...client, agreedServices: [...(client.agreedServices || []), ...services], billReminders: [...(client.billReminders || []), ...reminders] });
+                  setBuildMsg(`Started ${services.length} service(s) for ${client.name} — see "Bills to make".`);
+                }}>Start service for client</Button>
+              )}
+            </div>
+          </>
+        )}
+
+        {build.lines.length === 0 && (
+          <p className="mt-3 text-sm text-text-muted flex items-center gap-2"><Package className="w-4 h-4" /> Tick one or more services above to build a package.</p>
+        )}
       </SettingsSectionCard>
     </div>
   );

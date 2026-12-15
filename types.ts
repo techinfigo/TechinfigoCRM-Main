@@ -1072,7 +1072,27 @@ export interface AppSettings {
         rates?: PackageRates;
         rateHistory?: PackageRateChange[];
         templates?: ServicePackageTemplate[];
+        savedPackages?: SavedPackage[];
     };
+}
+
+/** Part K (K4): one chosen service line inside a built package. */
+export interface PackageLine {
+    templateId: string;
+    name: string;                 // service name (+ tier)
+    billing: PackageBilling;
+    price: number;                // selling price (before any bundle discount)
+}
+
+/** Part K (K4): a package built for a client/enquiry and saved to reuse. */
+export interface SavedPackage {
+    id: string;
+    name: string;
+    clientId?: string;
+    lines: PackageLine[];
+    bundleDiscount?: { amount: number; on: PackageBilling };
+    createdAt: string;
+    createdBy?: string;
 }
 
 /** Part K: the agency's own rates used to price a package (never shown to clients). */

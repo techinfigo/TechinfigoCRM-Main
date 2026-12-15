@@ -3104,6 +3104,12 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             customFields={customFields}
             onSaveRoleDefinitions={(roles) => setRoleDefinitions(roles)}
             onSaveSettings={(newSettings) => setAppSettings(newSettings)}
+            onCreateQuotation={(data) => {
+              // Part K (K4): make a draft quotation from a built package. Reuses the
+              // normal proposal save path (content-style proposal); client sees scope
+              // + price only — never hours, costs or margin.
+              handleSaveProposal({ clientId: data.clientId, title: data.title, subject: data.title, content: data.content, message: data.content, estimatedBudget: data.budget, status: "Draft" });
+            }}
             onAddTeamMember={() => openModal("TEAM_MEMBER_HR_FORM")}
             onEditTeamMember={(m) => openModal("TEAM_MEMBER_HR_FORM", { member: m })}
             onViewTeamMember={(m) => openModal("TEAM_MEMBER_HR_DETAIL", { member: m })}

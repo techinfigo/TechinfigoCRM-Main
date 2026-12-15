@@ -73,6 +73,8 @@ interface SettingsViewProps {
   clients?: Client[];
   onUpdateClient?: (client: Client) => void;
   onLogActivity?: (entry: { actionType: string; entityType: string; entityName?: string; entityId?: string; details: string }) => void;
+  // Part K (K4): create a draft quotation from a built package.
+  onCreateQuotation?: (data: { clientId?: string; title: string; content: string; budget: string }) => void;
 
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
   onClose: () => void;
@@ -112,7 +114,7 @@ export const SettingsView: React.FC<SettingsViewProps> = (props) => {
         return <PackageRatesSettingsView appSettings={props.appSettings} onSaveSettings={props.onSaveSettings} hasPermission={hasPermission} currentUserName={props.currentUser?.name} />;
 
       case 'packageBuilder':
-        return <PackageBuilderView appSettings={props.appSettings} onSaveSettings={props.onSaveSettings} hasPermission={hasPermission} />;
+        return <PackageBuilderView appSettings={props.appSettings} onSaveSettings={props.onSaveSettings} hasPermission={hasPermission} clients={props.clients} onUpdateClient={props.onUpdateClient} onCreateQuotation={props.onCreateQuotation} currentUserName={props.currentUser?.name} />;
 
       case 'calendarSettings':
         return <CalendarSettingsView />;
