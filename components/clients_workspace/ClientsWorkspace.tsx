@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDismiss } from '../../hooks/useDismiss';
-import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2 } from 'lucide-react';
+import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
 import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
 
@@ -11,7 +11,7 @@ import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS,
  * the menu + Client Dashboard. Other screens show "Coming soon" until built.
  */
 
-type Screen = 'dashboard' | 'leads' | 'customers' | 'bookings' | 'followups' | 'team' | 'sources' | 'reports' | 'settings';
+type Screen = 'dashboard' | 'leads' | 'customers' | 'bookings' | 'followups' | 'team' | 'sources' | 'reports' | 'access' | 'settings';
 
 // Customer-module name by business category — kept identical to the portal's
 // CUSTOMER_LABELS so the CRM and the client portal always show the same word.
@@ -208,6 +208,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     { id: 'team', label: 'Team', Icon: Users, ready: true },
     { id: 'sources', label: 'Lead Sources', Icon: Phone, ready: true },
     { id: 'reports', label: 'Reports', Icon: BarChart3, ready: true },
+    { id: 'access', label: 'Access', Icon: ShieldCheck, ready: true },
     { id: 'settings', label: 'Settings', Icon: SettingsIcon, ready: true },
   ];
 
@@ -331,6 +332,8 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
             <FollowupsScreen leads={shownLeads} />
           ) : screen === 'team' ? (
             <TeamScreen members={extras?.members || []} loading={loadingExtras} clientName={client.name} />
+          ) : screen === 'access' ? (
+            <AccessScreen client={client} businessType={businessType} members={extras?.members || []} loading={loadingExtras} />
           ) : screen === 'sources' ? (
             <LeadSourcesScreen leads={clientLeads} custWord={custWord} />
           ) : screen === 'reports' ? (
@@ -1181,6 +1184,112 @@ const InterestTagManager: React.FC<{ client: Client; businessType: string; clien
         <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="w-8 h-8 rounded cursor-pointer border-0 bg-transparent p-0" aria-label="New tag colour" />
         <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} placeholder={`Add a ${label.one.toLowerCase()}…`} className="flex-1 min-w-[140px] bg-[#faf6ed] dark:bg-white/5 border border-black/5 dark:border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#fcb632]" />
         <button type="button" onClick={add} disabled={!name.trim()} className="text-xs font-bold px-3.5 py-2 rounded-lg bg-[#001d21] text-[#faf6ed] dark:bg-[#fcb632] dark:text-[#001d21] disabled:opacity-50">Add</button>
+      </div>
+    </div>
+  );
+};
+
+// Part M (M-a): Access Control — a read-only view of what a client has and what
+// each team member can do. Permissions are derived from each member's role
+// (members get their permissions from their role), mirroring the portal presets.
+type PermRow = { view: boolean; add: boolean; edit: boolean; del: boolean; download: boolean; leadScope: 'assigned' | 'all'; changeStage: boolean; markLost: boolean; markVisit: boolean; seeFullPhone: boolean; settings: boolean };
+const CRM_ROLE_PRESETS: Record<string, PermRow> = {
+  manager:   { view: true, add: true, edit: true, del: false, download: false, leadScope: 'all', changeStage: true, markLost: true, markVisit: true, seeFullPhone: true, settings: false },
+  sales:     { view: true, add: true, edit: true, del: false, download: false, leadScope: 'assigned', changeStage: true, markLost: true, markVisit: false, seeFullPhone: true, settings: false },
+  reception: { view: true, add: true, edit: false, del: false, download: false, leadScope: 'all', changeStage: true, markLost: false, markVisit: true, seeFullPhone: true, settings: false },
+  siteteam:  { view: true, add: true, edit: false, del: false, download: false, leadScope: 'assigned', changeStage: false, markLost: false, markVisit: true, seeFullPhone: true, settings: false },
+};
+const PERM_COLS: [keyof PermRow, string][] = [
+  ['view', 'View'], ['add', 'Add'], ['edit', 'Edit'], ['del', 'Delete'], ['download', 'Download'],
+  ['changeStage', 'Change stage'], ['markLost', 'Mark Lost'], ['markVisit', 'Mark visit'], ['seeFullPhone', 'Full phone'], ['settings', 'Settings'],
+];
+const MODULE_CATALOG: [string, string][] = [
+  ['leads', 'Leads'], ['customers', 'Customers'], ['bookings', 'Bookings'], ['followups', 'Follow-ups'],
+  ['team', 'Team'], ['sources', 'Lead Sources'], ['reports', 'Reports'], ['calendar', 'Calendar'],
+];
+
+const AccessScreen: React.FC<{ client: Client; businessType: string; members: { name: string; phone: string; role: string }[]; loading: boolean }> = ({ client, businessType, members, loading }) => {
+  const features = (client.portal?.features || []).map((f) => f.toLowerCase());
+  const limits = client.portal?.limits || {};
+  const moduleOn = (key: string) => key === 'leads' || features.some((f) => f.includes(key));
+  const onCount = MODULE_CATALOG.filter(([k]) => moduleOn(k)).length;
+  const tick = (v: boolean) => v ? <Check className="w-4 h-4 text-emerald-600 inline" /> : <X className="w-4 h-4 text-[#cbd5e1] dark:text-slate-600 inline" />;
+  const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm';
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-5">
+      <div className="flex items-center gap-2">
+        <ShieldCheck className="w-5 h-5 text-[#fcb632]" />
+        <div>
+          <h2 className="text-lg font-black text-[#001d21] dark:text-[#faf6ed]">Access Control</h2>
+          <p className="text-[12px] text-[#5b7175] dark:text-slate-400">What {client.name} has, and what each team member can do. (Read-only — change it in the main CRM.)</p>
+        </div>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className={`${card} p-4`}><div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">Business type</div><div className="text-base font-extrabold text-[#001d21] dark:text-[#faf6ed] mt-1 capitalize">{bizLabel(businessType)}</div></div>
+        <div className={`${card} p-4`}><div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">Team members</div><div className="text-[28px] leading-none font-extrabold text-[#001d21] dark:text-[#faf6ed] mt-2">{members.length}{limits.maxTeam ? <span className="text-sm text-[#5b7175]"> / {limits.maxTeam}</span> : ''}</div></div>
+        <div className={`${card} p-4`}><div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">Modules on</div><div className="text-[28px] leading-none font-extrabold text-[#001d21] dark:text-[#faf6ed] mt-2">{onCount}</div></div>
+        <div className={`${card} p-4`}><div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">Portal</div><div className="text-base font-extrabold mt-1">{client.portal?.enabled ? <span className="text-emerald-600">ON</span> : <span className="text-[#5b7175]">OFF</span>}</div></div>
+      </div>
+
+      {/* Modules */}
+      <div className={`${card} p-5`}>
+        <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">Modules</p>
+        <div className="flex flex-wrap gap-2">
+          {MODULE_CATALOG.map(([k, label]) => (
+            <span key={k} className={`text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 ${moduleOn(k) ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-black/5 dark:bg-white/10 text-[#5b7175]'}`}>
+              {moduleOn(k) ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />} {label} · {moduleOn(k) ? 'On' : 'Not given'}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Limits */}
+      <div className={`${card} p-5`}>
+        <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">Limits</p>
+        <div className="grid grid-cols-3 gap-3 text-sm">
+          <div><span className="text-[#5b7175] dark:text-slate-400 text-xs block">Team members</span><span className="font-bold">{limits.maxTeam ?? '—'}</span></div>
+          <div><span className="text-[#5b7175] dark:text-slate-400 text-xs block">Site team</span><span className="font-bold">{limits.maxSiteTeam ?? '—'}</span></div>
+          <div><span className="text-[#5b7175] dark:text-slate-400 text-xs block">Call numbers</span><span className="font-bold">{limits.callNumbers ?? '—'}</span></div>
+        </div>
+      </div>
+
+      {/* Team & permission matrix */}
+      <div className={`${card} p-5`}>
+        <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-1">Team &amp; permissions</p>
+        <p className="text-[11px] text-[#5b7175] dark:text-slate-400 mb-3 flex items-center gap-1"><Lock className="w-3 h-3" /> Controlled by Techinfigo — set in the main CRM. Shown from each member&rsquo;s role.</p>
+        {loading ? <p className="text-sm text-[#5b7175] flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> loading…</p> : members.length === 0 ? (
+          <p className="text-sm text-[#5b7175] dark:text-slate-400">No team members yet.</p>
+        ) : (
+          <div className="overflow-x-auto -mx-1 px-1">
+            <table className="w-full text-sm min-w-[720px]">
+              <thead>
+                <tr className="text-[10px] uppercase text-[#5b7175] dark:text-slate-400">
+                  <th className="text-left py-2 pr-2">Member</th>
+                  {PERM_COLS.map(([, label]) => <th key={label} className="py-2 px-1 text-center">{label}</th>)}
+                  <th className="py-2 px-1 text-center">Leads</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((mem, i) => {
+                  const p = CRM_ROLE_PRESETS[(mem.role || '').toLowerCase()] || CRM_ROLE_PRESETS.sales;
+                  return (
+                    <tr key={i} className="border-t border-black/5 dark:border-white/5">
+                      <td className="py-2 pr-2">
+                        <div className="font-semibold text-[#001d21] dark:text-[#faf6ed]">{mem.name || mem.phone}</div>
+                        <div className="text-[10px] text-[#5b7175] dark:text-slate-400 capitalize">{mem.role || 'staff'}</div>
+                      </td>
+                      {PERM_COLS.map(([key]) => <td key={key} className="py-2 px-1 text-center">{tick(p[key] as boolean)}</td>)}
+                      <td className="py-2 px-1 text-center text-[11px] font-semibold">{p.leadScope === 'all' ? 'All' : 'Own'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
