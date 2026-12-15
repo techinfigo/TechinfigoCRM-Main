@@ -309,7 +309,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           ) : !client ? (
             <EmptyState title="Pick a client" sub="Choose a client from the switcher above to see their CRM." />
           ) : screen === 'leads' ? (
-            <LeadsScreen leads={shownLeads} businessType={businessType} custWord={custWord} metrics={m} onChangeStage={changeStage} busyId={stageBusy} />
+            <LeadsScreen leads={shownLeads} businessType={businessType} custWord={custWord} metrics={m} onChangeStage={changeStage} busyId={stageBusy} tagDefs={client?.interestTagDefs || []} onUpdateLead={onUpdateLead} />
           ) : screen === 'customers' ? (
             <CustomersScreen customers={shownCustomers} custWord={custWord} loading={loadingExtras} />
           ) : screen === 'bookings' ? (
@@ -462,11 +462,22 @@ const EmptyState: React.FC<{ title: string; sub: string }> = ({ title, sub }) =>
 // ---------------- Leads screen: 6 cards + 5-stage board + stage change ----------------
 type Metrics = { total: number; newToday: number; callPending: number; followToday: number; apptToday: number; apptUpcoming: number; notVisited: number; monthLeadsCount: number; converted: number; convRate: number; salesMonth: number; salesTotal: number; revPerLead: number; customersCount: number; sources: { source: string; count: number }[]; alerts: string[]; funnel: { total: number; contacted: number; visit: number; booked: number; lost: number } };
 
-const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: string; metrics: Metrics; onChangeStage: (l: Lead, to: ClientStageId, extra?: { reason?: string; convert?: { amount: number; date: string; item?: string } }) => void; busyId: string | null }> = ({ leads, businessType, custWord, metrics, onChangeStage, busyId }) => {
+const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: string; metrics: Metrics; onChangeStage: (l: Lead, to: ClientStageId, extra?: { reason?: string; convert?: { amount: number; date: string; item?: string } }) => void; busyId: string | null; tagDefs?: InterestTag[]; onUpdateLead?: (lead: Lead) => void }> = ({ leads, businessType, custWord, metrics, onChangeStage, busyId, tagDefs = [], onUpdateLead }) => {
   const [convertFor, setConvertFor] = useState<Lead | null>(null);
   const [lostFor, setLostFor] = useState<Lead | null>(null);
   const [amt, setAmt] = useState(''); const [dt, setDt] = useState(todayKey()); const [item, setItem] = useState('');
   const [reason, setReason] = useState(LOST_REASONS[0]);
+  // L1-b: property/treatment tag filter.
+  const tagLabel = interestTagLabel(businessType);
+  const activeTags = tagDefs.filter((t) => t.active);
+  const tagById = (id: string) => tagDefs.find((t) => t.id === id);
+  const [tagFilter, setTagFilter] = useState<string>(''); // '' all · '__untagged' · tag id
+  const shown = leads.filter((l) => {
+    if (!tagFilter) return true;
+    if (tagFilter === '__untagged') return (l.interestTags || []).length === 0;
+    return (l.interestTags || []).includes(tagFilter);
+  });
+  const setLeadTag = (l: Lead, tagId: string) => { if (onUpdateLead) onUpdateLead({ ...l, interestTags: tagId ? [tagId] : [] }); };
 
   const cards = [
     { b: String(metrics.total), l: 'Total Leads', s: `+${metrics.newToday} today` },
@@ -493,9 +504,21 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
           </div>
         ))}
       </div>
+      {activeTags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <span className="text-[11px] font-bold text-[#5b7175] dark:text-slate-400">{tagLabel.one}:</span>
+          <button type="button" onClick={() => setTagFilter('')} className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${tagFilter === '' ? 'bg-[#001d21] text-[#faf6ed] border-[#001d21] dark:bg-[#fcb632] dark:text-[#001d21] dark:border-[#fcb632]' : 'border-black/10 dark:border-white/15 text-[#5b7175]'}`}>All</button>
+          {activeTags.map((t) => (
+            <button key={t.id} type="button" onClick={() => setTagFilter(t.id)} className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${tagFilter === t.id ? 'border-transparent text-white' : 'border-black/10 dark:border-white/15'}`} style={tagFilter === t.id ? { background: t.color } : undefined}>
+              <span className="w-2 h-2 rounded-full" style={{ background: t.color }} /> {t.name}
+            </button>
+          ))}
+          <button type="button" onClick={() => setTagFilter('__untagged')} className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${tagFilter === '__untagged' ? 'bg-[#001d21] text-[#faf6ed] border-[#001d21] dark:bg-[#fcb632] dark:text-[#001d21]' : 'border-black/10 dark:border-white/15 text-[#5b7175]'}`}>Untagged</button>
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
         {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((id) => {
-          const col = leads.filter((l) => stageIdOf(l) === id);
+          const col = shown.filter((l) => stageIdOf(l) === id);
           return (
             <div key={id} className="rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/5 dark:border-white/10 p-2">
               <div className="flex items-center justify-between px-1 pb-2">
@@ -512,6 +535,19 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                       </div>
                       {busyId === l.id && <Loader2 className="w-3 h-3 animate-spin text-[#5b7175] shrink-0" />}
                     </div>
+                    {(l.interestTags || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {(l.interestTags || []).map((tid) => { const def = tagById(tid); return def ? (
+                          <span key={tid} className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ background: def.color }}>{def.name}</span>
+                        ) : null; })}
+                      </div>
+                    )}
+                    {activeTags.length > 0 && onUpdateLead && (
+                      <select value={(l.interestTags || [])[0] || ''} onChange={(e) => setLeadTag(l, e.target.value)} className="mt-1.5 w-full text-[10px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-1.5 h-7">
+                        <option value="">No {tagLabel.one.toLowerCase()}</option>
+                        {activeTags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                      </select>
+                    )}
                     {l.phone && <div className="flex items-center gap-1 mt-2">
                       <a href={`tel:${l.phone}`} className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-3.5 h-3.5" /></a>
                       <a href={`https://wa.me/91${(l.phone || '').replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noopener" className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="WhatsApp"><MessageCircle className="w-3.5 h-3.5 text-emerald-600" /></a>
