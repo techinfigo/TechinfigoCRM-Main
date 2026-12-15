@@ -1067,6 +1067,52 @@ export interface AppSettings {
         /** When on, monthly agreed services auto-create a "bill to make" reminder each month. Default on. */
         autoMonthlyReminders?: boolean;
     };
+    /** Part K — Package Builder rates (My Agency only). Optional for back-compatibility. */
+    packaging?: {
+        rates?: PackageRates;
+        rateHistory?: PackageRateChange[];
+    };
+}
+
+/** Part K: the agency's own rates used to price a package (never shown to clients). */
+export interface PackageRates {
+    salaryPerMonth: number;     // one team member's salary / month (default 20000)
+    hoursPerMonth: number;      // working hours / month (default 160)
+    sachinHourValue: number;    // Sachin's own hour value (default 500)
+    targetMargin: number;       // 0..1, default 0.60
+    minMargin: number;          // 0..1, default 0.40
+    roundTo: number;            // round price up to nearest (default 1000 → ends in 999)
+    overheadPerClient: number;  // fixed monthly overhead share per client (default 0)
+}
+
+/** Part K: one change to the rates, kept as an append-only history. */
+export interface PackageRateChange {
+    at: string;
+    by?: string;
+    text: string;   // e.g. "Target margin 60% → 55%"
+}
+
+export type PackageBilling = 'Monthly' | 'One-Time';
+
+/** Part K: one task row inside a service template (quantities per tier, per-unit effort). */
+export interface PackageTaskRow {
+    id: string;
+    task: string;
+    qtyStarter: number;
+    qtyBusiness: number;
+    qtyGrowth: number;
+    teamHours: number;   // team hours per unit
+    sachinHours: number; // Sachin's hours per unit
+    toolsCost: number;   // tools ₹ per unit
+}
+
+/** Part K: a service template (Social Media, Website, …). Rows are editable. */
+export interface ServicePackageTemplate {
+    id: string;
+    name: string;
+    billing: PackageBilling;
+    notes?: string;
+    rows: PackageTaskRow[];
 }
 
 export interface ApiKey {
@@ -1150,7 +1196,7 @@ export interface SOP {
     updatedAt: string; // ISO
 }
 
-export type SettingsSection = 'general' | 'userManagement' | 'rolesAndPermissions' | 'leadsSettings' | 'clientsSettings' | 'projectsSettings' | 'hrModuleSettings' | 'financeSettings' | 'calendarSettings' | 'notifications' | 'automation' | 'systemLogs' | 'apiAndWebhooks' | 'dataExportAndBackup' | 'security' | 'billingAndSubscription' | 'emailSettings' | 'customFields' | 'integrations' | 'formResponses' | 'clientCrm';
+export type SettingsSection = 'general' | 'userManagement' | 'rolesAndPermissions' | 'leadsSettings' | 'clientsSettings' | 'projectsSettings' | 'hrModuleSettings' | 'financeSettings' | 'calendarSettings' | 'notifications' | 'automation' | 'systemLogs' | 'apiAndWebhooks' | 'dataExportAndBackup' | 'security' | 'billingAndSubscription' | 'emailSettings' | 'customFields' | 'integrations' | 'formResponses' | 'clientCrm' | 'packageRates';
 
 export type PanelType = 'INVOICE_DETAIL_PANEL' | 'PROPOSAL_DETAIL_PANEL' | 'CREATE_PROPOSAL';
 

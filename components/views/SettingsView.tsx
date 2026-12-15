@@ -16,6 +16,7 @@ import { ClientsSettingsView } from '@/components/settings/sections/ClientsSetti
 import { ProjectsSettingsView } from '@/components/settings/sections/ProjectsSettingsView';
 import { HRModuleSettingsView } from '@/components/settings/sections/HRModuleSettingsView';
 import { FinanceSettingsView } from '@/components/settings/sections/FinanceSettingsView';
+import { PackageRatesSettingsView } from '@/components/settings/sections/PackageRatesSettingsView';
 import { CalendarSettingsView } from '@/components/settings/sections/CalendarSettingsView';
 import { NotificationsSettingsView } from '@/components/settings/sections/NotificationsSettingsView';
 import { AutomationSettingsView } from '@/components/settings/sections/AutomationSettingsView';
@@ -105,7 +106,10 @@ export const SettingsView: React.FC<SettingsViewProps> = (props) => {
 
       case 'financeSettings':
         return <FinanceSettingsView appSettings={props.appSettings} onSaveSettings={props.onSaveSettings} hasPermission={hasPermission}/>;
-      
+
+      case 'packageRates':
+        return <PackageRatesSettingsView appSettings={props.appSettings} onSaveSettings={props.onSaveSettings} hasPermission={hasPermission} currentUserName={props.currentUser?.name} />;
+
       case 'calendarSettings':
         return <CalendarSettingsView />;
 

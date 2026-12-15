@@ -8,8 +8,9 @@ import {
     DocumentMagnifyingGlassIcon, ArrowDownTrayIcon 
 } from '@heroicons/react/24/outline';
 import {
-    Settings, Users, Shield, Lock, CreditCard, LayoutGrid, Bell, Mail, PlusCircle, Link, FileSearch, Download, Store, Wallet, HeartPulse
+    Settings, Users, Shield, Lock, CreditCard, LayoutGrid, Bell, Mail, PlusCircle, Link, FileSearch, Download, Store, Wallet, HeartPulse, Calculator
 } from 'lucide-react';
+import { packageBuilderEnabled } from '../../phase2Flags';
 
 
 interface SettingsSidebarProps {
@@ -35,6 +36,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
     { id: 'projectsSettings', label: 'Projects', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
     { id: 'hrModuleSettings', label: 'HR Module', icon: <Users className="w-4 h-4" />, group: 'Modules' },
     { id: 'financeSettings', label: 'Finance', icon: <Wallet className="w-4 h-4" />, group: 'Modules' },
+    { id: 'packageRates', label: 'Package Rates', icon: <Calculator className="w-4 h-4" />, group: 'Modules' },
     { id: 'calendarSettings', label: 'Calendar', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
 
     { id: 'notifications', label: 'Notifications', icon: <Bell className="w-4 h-4" />, group: 'Advanced' },
@@ -54,7 +56,11 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
   // Hidden: developer/backend features + module-settings pages whose toggles
   // don't persist or control real behaviour yet. Finance settings stays (it's real).
   const HIDDEN_SECTIONS = ['integrations', 'apiAndWebhooks', 'automation', 'formResponses', 'systemLogs', 'billingAndSubscription', 'leadsSettings', 'clientsSettings', 'projectsSettings', 'hrModuleSettings', 'calendarSettings', 'notifications'];
-  const visibleItems = navItems.filter(item => !HIDDEN_SECTIONS.includes(item.id));
+  const visibleItems = navItems.filter(item =>
+    !HIDDEN_SECTIONS.includes(item.id) &&
+    // Part K: Package Rates only shows when the package_builder flag is on.
+    (item.id !== 'packageRates' || packageBuilderEnabled())
+  );
 
   const groupedItems = visibleItems.reduce((acc, item) => {
     (acc[item.group] = acc[item.group] || []).push(item);

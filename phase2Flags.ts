@@ -48,3 +48,9 @@ export const setLeadReadFromRecords = (on: boolean): void => setFlag(READ_KEY, o
 /** Client-CRM Step 1 — show the two-workspace split (My Agency / Clients). */
 export const workspacesEnabled = (): boolean => flagOn(WORKSPACES_KEY);
 export const setWorkspaces = (on: boolean): void => setFlag(WORKSPACES_KEY, on);
+
+// Part K — Package Builder (My Agency, Super Admin only): price a package from
+// hours + costs + margin. OFF by default, so shipping it changes nothing.
+const PACKAGE_BUILDER_KEY = 'package_builder';
+export const packageBuilderEnabled = (): boolean => flagOn(PACKAGE_BUILDER_KEY);
+export const setPackageBuilder = (on: boolean): void => setFlag(PACKAGE_BUILDER_KEY, on);

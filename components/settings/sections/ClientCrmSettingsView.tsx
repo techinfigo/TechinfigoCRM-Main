@@ -5,6 +5,7 @@ import { ClientCrmStep1Card } from './ClientCrmStep1Card';
 import { ClientStagesCard } from './ClientStagesCard';
 import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
 import { FeatureRolloutCard } from './FeatureRolloutCard';
+import { PackageBuilderCard } from './PackageBuilderCard';
 
 interface ClientCrmSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
@@ -78,6 +79,9 @@ export const ClientCrmSettingsView: React.FC<ClientCrmSettingsViewProps> = ({ ha
 
       {/* 4. Lead storage (cloud records) */}
       <Phase2LeadStorageCard canManageData={canManageData} />
+
+      {/* 5. Part K — Package Builder (My Agency) */}
+      <PackageBuilderCard canManageData={canManageData} />
     </div>
   );
 };
