@@ -512,6 +512,12 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
     if (to === 'lost') { setLostFor(l); setReason(LOST_REASONS[0]); return; }
     onChangeStage(l, to);
   };
+  // Cumulative funnel % per stage (reached this stage or beyond ÷ total), using
+  // the SAME data the stage columns use so stages and funnel always match.
+  const f = metrics.funnel;
+  const reachedOf = (id: ClientStageId): number =>
+    id === 'new' ? f.total : id === 'contacted' ? f.contacted : id === 'interested' ? f.visit : id === 'converted' ? f.booked : 0;
+  const pctOf = (id: ClientStageId): number => (f.total ? Math.round((reachedOf(id) / f.total) * 100) : 0);
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -544,9 +550,19 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
           const col = shown.filter((l) => stageIdOf(l) === id);
           return (
             <div key={id} className="rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/5 dark:border-white/10 p-2">
-              <div className="flex items-center justify-between px-1 pb-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#001d21] dark:text-[#faf6ed]">{clientStageLabel(businessType, id)}</span>
-                <span className="text-[10px] font-bold text-[#5b7175] dark:text-slate-400">{col.length}</span>
+              <div className="px-1 pb-2">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#001d21] dark:text-[#faf6ed] truncate">{clientStageLabel(businessType, id)}</span>
+                  <span className="text-[10px] font-bold text-[#5b7175] dark:text-slate-400 shrink-0">{col.length}</span>
+                </div>
+                {id === 'lost' ? (
+                  <div className="mt-1 text-[9px] font-semibold text-[#5b7175] dark:text-slate-500">Not in funnel</div>
+                ) : (
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <span className="flex-1 h-1 rounded-full bg-black/10 dark:bg-white/15 overflow-hidden"><span className={`block h-full rounded-full ${id === 'converted' ? 'bg-emerald-500' : 'bg-[#fcb632]'}`} style={{ width: `${Math.max(reachedOf(id) > 0 ? 4 : 0, pctOf(id))}%` }} /></span>
+                    <span className="text-[9px] font-bold text-[#001d21] dark:text-[#faf6ed] tabular-nums shrink-0">{pctOf(id)}%</span>
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
                 {col.map((l) => (
