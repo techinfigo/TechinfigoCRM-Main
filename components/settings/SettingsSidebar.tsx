@@ -37,6 +37,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
     { id: 'hrModuleSettings', label: 'HR Module', icon: <Users className="w-4 h-4" />, group: 'Modules' },
     { id: 'financeSettings', label: 'Finance', icon: <Wallet className="w-4 h-4" />, group: 'Modules' },
     { id: 'packageRates', label: 'Package Rates', icon: <Calculator className="w-4 h-4" />, group: 'Modules' },
+    { id: 'packageBuilder', label: 'Package Builder', icon: <Calculator className="w-4 h-4" />, group: 'Modules' },
     { id: 'calendarSettings', label: 'Calendar', icon: <LayoutGrid className="w-4 h-4" />, group: 'Modules' },
 
     { id: 'notifications', label: 'Notifications', icon: <Bell className="w-4 h-4" />, group: 'Advanced' },
@@ -58,8 +59,8 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
   const HIDDEN_SECTIONS = ['integrations', 'apiAndWebhooks', 'automation', 'formResponses', 'systemLogs', 'billingAndSubscription', 'leadsSettings', 'clientsSettings', 'projectsSettings', 'hrModuleSettings', 'calendarSettings', 'notifications'];
   const visibleItems = navItems.filter(item =>
     !HIDDEN_SECTIONS.includes(item.id) &&
-    // Part K: Package Rates only shows when the package_builder flag is on.
-    (item.id !== 'packageRates' || packageBuilderEnabled())
+    // Part K: Package Rates & Builder only show when the package_builder flag is on.
+    ((item.id !== 'packageRates' && item.id !== 'packageBuilder') || packageBuilderEnabled())
   );
 
   const groupedItems = visibleItems.reduce((acc, item) => {

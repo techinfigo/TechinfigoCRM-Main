@@ -1067,10 +1067,11 @@ export interface AppSettings {
         /** When on, monthly agreed services auto-create a "bill to make" reminder each month. Default on. */
         autoMonthlyReminders?: boolean;
     };
-    /** Part K — Package Builder rates (My Agency only). Optional for back-compatibility. */
+    /** Part K — Package Builder rates + templates (My Agency only). Optional for back-compatibility. */
     packaging?: {
         rates?: PackageRates;
         rateHistory?: PackageRateChange[];
+        templates?: ServicePackageTemplate[];
     };
 }
 
@@ -1196,7 +1197,7 @@ export interface SOP {
     updatedAt: string; // ISO
 }
 
-export type SettingsSection = 'general' | 'userManagement' | 'rolesAndPermissions' | 'leadsSettings' | 'clientsSettings' | 'projectsSettings' | 'hrModuleSettings' | 'financeSettings' | 'calendarSettings' | 'notifications' | 'automation' | 'systemLogs' | 'apiAndWebhooks' | 'dataExportAndBackup' | 'security' | 'billingAndSubscription' | 'emailSettings' | 'customFields' | 'integrations' | 'formResponses' | 'clientCrm' | 'packageRates';
+export type SettingsSection = 'general' | 'userManagement' | 'rolesAndPermissions' | 'leadsSettings' | 'clientsSettings' | 'projectsSettings' | 'hrModuleSettings' | 'financeSettings' | 'calendarSettings' | 'notifications' | 'automation' | 'systemLogs' | 'apiAndWebhooks' | 'dataExportAndBackup' | 'security' | 'billingAndSubscription' | 'emailSettings' | 'customFields' | 'integrations' | 'formResponses' | 'clientCrm' | 'packageRates' | 'packageBuilder';
 
 export type PanelType = 'INVOICE_DETAIL_PANEL' | 'PROPOSAL_DETAIL_PANEL' | 'CREATE_PROPOSAL';
 
