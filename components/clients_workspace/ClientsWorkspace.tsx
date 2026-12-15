@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDismiss } from '../../hooks/useDismiss';
-import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw } from 'lucide-react';
-import type { Client, Lead } from '../../types';
+import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2 } from 'lucide-react';
+import type { Client, Lead, InterestTag } from '../../types';
 import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
 
 /**
@@ -50,6 +50,17 @@ function bookingDateKey(businessType?: string): string {
   return 'appointment';
 }
 
+// Part L (L1): what the interest-tag field is called, by business type.
+function interestTagLabel(businessType?: string): { one: string; many: string } {
+  const t = (businessType || 'general').toLowerCase();
+  if (t === 'realestate') return { one: 'Property / Project', many: 'Properties / Projects' };
+  if (t === 'coaching') return { one: 'Course', many: 'Courses' };
+  if (['clinic', 'hospital', 'dental', 'eye', 'diagnostics', 'medical'].includes(t)) return { one: 'Treatment', many: 'Treatments' };
+  return { one: 'Product / Service', many: 'Products / Services' };
+}
+// A small fixed palette for new tags.
+const TAG_COLORS = ['#fcb632', '#10b981', '#3b82f6', '#ef4444', '#a855f7', '#ec4899', '#14b8a6', '#f97316'];
+
 const todayKey = () => new Date().toISOString().slice(0, 10);
 const monthKey = () => new Date().toISOString().slice(0, 7);
 const inr = (n: number) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
@@ -65,6 +76,7 @@ interface Props {
   onUpdateLead: (lead: Lead) => void;        // update a client lead locally after a stage change
   onSyncClient: (clientId: string) => void;  // push the client's latest data to the portal
   onAddLead: (data: { clientId: string; name: string; phone: string; source: string }) => void; // quick-add a lead
+  onUpdateClient?: (client: Client) => void;  // L1: manage this client's interest tags
 }
 
 // internal stage id of a client lead (default 'new' when unset).
@@ -73,7 +85,7 @@ const stageIdOf = (l: Lead): ClientStageId => {
   return (CLIENT_STAGE_IDS as readonly string[]).includes(s) ? (s as ClientStageId) : 'new';
 };
 
-export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, selectedClientId, onSelectClient, onBackToAgency, theme, onToggleTheme, onUpdateLead, onSyncClient, onAddLead }) => {
+export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, selectedClientId, onSelectClient, onBackToAgency, theme, onToggleTheme, onUpdateLead, onSyncClient, onAddLead, onUpdateClient }) => {
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [query, setQuery] = useState('');
   const [bellOpen, setBellOpen] = useState(false);
@@ -311,7 +323,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           ) : screen === 'reports' ? (
             <ReportsScreen metrics={m} businessType={businessType} custWord={custWord} clientName={client.name} />
           ) : screen === 'settings' ? (
-            <SettingsScreen client={client} businessType={businessType} stageV2={!!extras?.stageV2} membersCount={(extras?.members || []).length} customersCount={(extras?.customers || []).length} custWord={custWord} onSync={() => onSyncClient(client.id)} />
+            <SettingsScreen client={client} businessType={businessType} stageV2={!!extras?.stageV2} membersCount={(extras?.members || []).length} customersCount={(extras?.customers || []).length} custWord={custWord} onSync={() => onSyncClient(client.id)} clientLeads={clientLeads} onUpdateClient={onUpdateClient} />
           ) : screen !== 'dashboard' ? (
             <ComingSoon label={menu.find((x) => x.id === screen)?.label || ''} client={client.name} />
           ) : (
@@ -941,7 +953,7 @@ const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord
 };
 
 // ---------------- Settings screen (read-only client overview + sync) ----------------
-const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: boolean; membersCount: number; customersCount: number; custWord: string; onSync: () => void }> = ({ client, businessType, stageV2, membersCount, customersCount, custWord, onSync }) => {
+const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: boolean; membersCount: number; customersCount: number; custWord: string; onSync: () => void; clientLeads?: Lead[]; onUpdateClient?: (client: Client) => void }> = ({ client, businessType, stageV2, membersCount, customersCount, custWord, onSync, clientLeads = [], onUpdateClient }) => {
   const [syncing, setSyncing] = useState(false);
   const [synced, setSynced] = useState(false);
   const features = client.portal?.features || [];
@@ -982,6 +994,8 @@ const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: 
         )}
       </div>
 
+      {onUpdateClient && <InterestTagManager client={client} businessType={businessType} clientLeads={clientLeads} onUpdateClient={onUpdateClient} />}
+
       <div className="flex items-center justify-between rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
         <div>
           <p className="text-sm font-bold text-[#001d21] dark:text-[#faf6ed]">Push latest data to the portal</p>
@@ -993,6 +1007,59 @@ const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: 
       </div>
 
       <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center">To change the business type, stages, team or features, open this client&rsquo;s <b>Client CRM</b> tab in the main CRM.</p>
+    </div>
+  );
+};
+
+// Part L (L1): manage this client's property / treatment / course / product tags.
+const InterestTagManager: React.FC<{ client: Client; businessType: string; clientLeads: Lead[]; onUpdateClient: (client: Client) => void }> = ({ client, businessType, clientLeads, onUpdateClient }) => {
+  const label = interestTagLabel(businessType);
+  const tags = client.interestTagDefs || [];
+  const [name, setName] = useState('');
+  const [color, setColor] = useState(TAG_COLORS[0]);
+
+  const usedCount = (tagId: string) => clientLeads.filter((l) => (l.interestTags || []).includes(tagId)).length;
+  const save = (next: InterestTag[]) => onUpdateClient({ ...client, interestTagDefs: next });
+
+  const add = () => {
+    const nm = name.trim();
+    if (!nm) return;
+    if (tags.some((t) => t.name.trim().toLowerCase() === nm.toLowerCase())) { setName(''); return; }
+    save([...tags, { id: `tag-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, name: nm, color, active: true }]);
+    setName(''); setColor(TAG_COLORS[(tags.length + 1) % TAG_COLORS.length]);
+  };
+  const rename = (id: string, nm: string) => save(tags.map((t) => (t.id === id ? { ...t, name: nm } : t)));
+  const recolor = (id: string, c: string) => save(tags.map((t) => (t.id === id ? { ...t, color: c } : t)));
+  const toggle = (id: string) => save(tags.map((t) => (t.id === id ? { ...t, active: !t.active } : t)));
+  const remove = (id: string) => {
+    if (usedCount(id) > 0) { window.alert('This tag is used on some leads. Archive it instead of deleting.'); return; }
+    if (window.confirm('Delete this tag?')) save(tags.filter((t) => t.id !== id));
+  };
+
+  return (
+    <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-5">
+      <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-1">{label.many}</p>
+      <p className="text-[12px] text-[#5b7175] dark:text-slate-400 mb-3">Tag every lead with the {label.one.toLowerCase()} it is for. Archived tags stay on old leads but aren&rsquo;t offered for new ones.</p>
+
+      {tags.length > 0 && (
+        <div className="space-y-2 mb-4">
+          {tags.map((t) => (
+            <div key={t.id} className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 ${t.active ? 'border-black/5 dark:border-white/10' : 'border-black/5 dark:border-white/10 opacity-60'}`}>
+              <input type="color" value={t.color} onChange={(e) => recolor(t.id, e.target.value)} className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent p-0" aria-label="Tag colour" />
+              <input value={t.name} onChange={(e) => rename(t.id, e.target.value)} className="flex-1 min-w-[120px] bg-transparent text-sm font-semibold text-[#001d21] dark:text-[#faf6ed] border border-transparent hover:border-black/10 focus:border-[#fcb632] rounded px-2 py-1 outline-none" />
+              {usedCount(t.id) > 0 && <span className="text-[10px] text-[#5b7175] dark:text-slate-400">{usedCount(t.id)} lead{usedCount(t.id) > 1 ? 's' : ''}</span>}
+              <button type="button" onClick={() => toggle(t.id)} className={`text-[10px] font-bold px-2 py-1 rounded-full ${t.active ? 'bg-emerald-100 text-emerald-700' : 'bg-black/5 dark:bg-white/10 text-[#5b7175]'}`}>{t.active ? 'Active' : 'Archived'}</button>
+              <button type="button" onClick={() => remove(t.id)} className="text-[#5b7175] hover:text-rose-600" aria-label="Delete tag"><Trash2 className="w-3.5 h-3.5" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="w-8 h-8 rounded cursor-pointer border-0 bg-transparent p-0" aria-label="New tag colour" />
+        <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} placeholder={`Add a ${label.one.toLowerCase()}…`} className="flex-1 min-w-[140px] bg-[#faf6ed] dark:bg-white/5 border border-black/5 dark:border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#fcb632]" />
+        <button type="button" onClick={add} disabled={!name.trim()} className="text-xs font-bold px-3.5 py-2 rounded-lg bg-[#001d21] text-[#faf6ed] dark:bg-[#fcb632] dark:text-[#001d21] disabled:opacity-50">Add</button>
+      </div>
     </div>
   );
 };

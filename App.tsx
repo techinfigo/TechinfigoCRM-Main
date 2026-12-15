@@ -3154,6 +3154,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
         selectedClientId={selectedClientId}
         onSelectClient={setSelectedClientId}
         onBackToAgency={() => changeWorkspace('agency')}
+        onUpdateClient={(c) => setClients(clients.map((x) => (x.id === c.id ? c : x)), { type: 'update', payload: { old: clients.find((x) => x.id === c.id), new: c }, description: `Updated ${c.name} tags` })}
         theme={theme}
         onToggleTheme={toggleTheme}
         onUpdateLead={(lead) => setLeads(leads.map((l) => (l.id === lead.id ? lead : l)), { type: 'update', payload: { old: leads.find((l) => l.id === lead.id), new: lead }, description: `Client lead stage changed` })}

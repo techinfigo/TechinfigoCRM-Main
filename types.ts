@@ -6,6 +6,15 @@ export type DateRange = {
   endDate: Date | null;
 };
 
+// Part L (L1): a property / treatment / course / product tag, defined per client.
+export interface InterestTag {
+    id: string;
+    name: string;      // shown everywhere
+    code?: string;     // optional short code
+    color: string;     // hex, for the badge
+    active: boolean;    // archived tags (active:false) stay on old leads, not offered for new ones
+}
+
 // --- Core Types ---
 export type View = 'DASHBOARD' | 'CLIENTS' | 'INVOICES' | 'LEADS' | 'LEAD_DETAIL' | 'TEAM' | 'TEAM_MEMBER_DETAIL' | 'EXPENSES' | 'MARKETING_AUDITS' | 'AUDIT_DETAIL' | 'ADMIN_PANEL' | 'CALENDAR' | 'TIME_LOGS' | 'ONBOARDING' | 'CAMPAIGN_ANALYTICS' | 'CAMPAIGNS' | 'USER_PROFILE' | 'INTEGRATIONS' | 'COMMUNICATION' | 'LEAVES' | 'HR_MODULE' | 'FINANCE' | 'CLIENT_DETAIL' | 'PROJECT_DETAIL' | 'PROJECTS' | 'TASKS' | 'MY_TASKS' | 'SOP_LIBRARY' | 'AUDITS' | 'TOOLS';
 
@@ -107,6 +116,9 @@ export interface Lead {
     lastContactedDate?: string; // ISO
     nextFollowUpDateTime?: string; // ISO
     tags?: string[];
+    /** Part L (L1): which property / treatment / course / product this lead is for.
+     *  Holds InterestTag ids (usually one). Label varies by business type. */
+    interestTags?: string[];
     priority?: 'Hot' | 'Warm' | 'Cold'; // lead temperature, set from the client portal
     hasDigitalPresence?: boolean;
     onboardingInterest?: OnboardingInterestLevel;
@@ -322,6 +334,9 @@ export interface Client {
     /** H5: append-only billing history (document-type changes, services started/stopped).
      *  Bills and payments are NOT duplicated here — they are read live from invoices/payments. */
     billingHistory?: BillingEvent[];
+    /** Part L (L1): this client's property / treatment / course / product tags.
+     *  Managed in Client Settings. Archived tags stay on old leads but aren't offered for new ones. */
+    interestTagDefs?: InterestTag[];
     /** Access credentials vault for handover (plain text — sensitive). */
     accessCredentials?: AccessCredential[];
     convertedFromLeadId?: string;
