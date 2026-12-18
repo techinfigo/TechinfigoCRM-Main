@@ -174,7 +174,7 @@ export const ClientPortalTab: React.FC<{
   const input = 'w-full h-10 px-3 rounded-lg border border-border-base dark:border-slate-600 bg-white dark:bg-slate-800 text-sm';
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5">
       <div className={`rounded-xl border p-4 flex items-start gap-3 ${on ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 dark:border-emerald-500/40' : 'border-border-base dark:border-slate-700'}`}>
         <MonitorSmartphone className={`w-6 h-6 shrink-0 ${on ? 'text-emerald-600' : 'text-text-muted'}`} />
         <div className="flex-1">
