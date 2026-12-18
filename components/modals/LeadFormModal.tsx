@@ -7,6 +7,8 @@ import { Input, TextArea } from '../common/Input';
 import { DynamicFormFields } from '@/components/forms/DynamicFormFields';
 import { DatePicker } from '../common/DatePicker';
 import { LEAD_SOURCE_NAMES, mainSource } from '../../services/leadSources';
+import { packFor } from '../../templateContent';
+import { templateAwareFieldsEnabled } from '../../phase2Flags';
 
 
 // Suggestion lists for the "type or pick" fields. Users can still type anything.
@@ -429,7 +431,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ isOpen, onClose, o
            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-wide">4. Agency Marketing Intelligence</h3>
            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <ComboInput label="Primary Goal / Core Challenge" id="primaryGoal" value={formData.primaryGoal || ''} options={PRIMARY_GOAL_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, primaryGoal: v }))} placeholder="Select or type a goal" />
-              <Input label="Key Competitors" id="keyCompetitors" name="keyCompetitors" value={formData.keyCompetitors || ''} onChange={handleChange} placeholder="e.g., Glossier, Summer Fridays" />
+              <Input label="Key Competitors" id="keyCompetitors" name="keyCompetitors" value={formData.keyCompetitors || ''} onChange={handleChange} placeholder={templateAwareFieldsEnabled() ? packFor('d2c').competitorsPh : "e.g., Glossier, Summer Fridays"} />
               <ComboInput label="Active Marketing Channels" id="marketingChannels" value={formData.marketingChannels || ''} options={MARKETING_CHANNEL_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, marketingChannels: v }))} placeholder="Select or type (comma-separate multiple)" />
               <ComboInput label="Target Persona / Audience" id="targetAudience" value={formData.targetAudience || ''} options={TARGET_AUDIENCE_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, targetAudience: v }))} placeholder="Select or type an audience" />
               <ComboInput label="Brand Design / Copy Tone" id="brandTone" value={formData.brandTone || ''} options={BRAND_TONE_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, brandTone: v }))} placeholder="Select or type a tone" />

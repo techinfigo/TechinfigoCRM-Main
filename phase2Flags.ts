@@ -77,3 +77,11 @@ export const setClientTabsMerged = (on: boolean): void => {
 const SETTINGS_SPLIT_KEY = 'settingsSplitV1';
 export const settingsSplitEnabled = (): boolean => flagOn(SETTINGS_SPLIT_KEY);
 export const setSettingsSplit = (on: boolean): void => setFlag(SETTINGS_SPLIT_KEY, on);
+
+// templateAwareFieldsV1: form example text (placeholders/suggestions) reads from
+// the per-template content pack (templateContent.ts) instead of being hard-coded,
+// so each client's form shows examples that match its business template. Only the
+// example text changes — never what a field saves. OFF by default.
+const TEMPLATE_AWARE_FIELDS_KEY = 'templateAwareFieldsV1';
+export const templateAwareFieldsEnabled = (): boolean => flagOn(TEMPLATE_AWARE_FIELDS_KEY);
+export const setTemplateAwareFields = (on: boolean): void => setFlag(TEMPLATE_AWARE_FIELDS_KEY, on);
