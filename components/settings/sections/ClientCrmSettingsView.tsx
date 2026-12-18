@@ -7,6 +7,7 @@ import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
 import { FeatureRolloutCard } from './FeatureRolloutCard';
 import { PackageBuilderCard } from './PackageBuilderCard';
 import { ClientTabsMergedCard } from './ClientTabsMergedCard';
+import { SettingsSplitCard } from './SettingsSplitCard';
 
 interface ClientCrmSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
@@ -86,6 +87,9 @@ export const ClientCrmSettingsView: React.FC<ClientCrmSettingsViewProps> = ({ ha
 
       {/* 6. clientTabsMergedV1 — grouped client tabs (My Agency) */}
       <ClientTabsMergedCard canManageData={canManageData} />
+
+      {/* 7. settingsSplitV1 — split Settings into Agency vs Client Portal */}
+      <SettingsSplitCard canManageData={canManageData} />
     </div>
   );
 };

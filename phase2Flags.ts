@@ -69,3 +69,11 @@ export const setClientTabsMerged = (on: boolean): void => {
     else localStorage.setItem(CLIENT_TABS_MERGED_KEY, 'off');
   } catch { /* ignore storage errors */ }
 };
+
+// settingsSplitV1: split the single Settings list into two sides — Agency
+// Settings and Client Portal Settings — chosen by a switch at the top. Pure
+// re-organising of where sections appear; no setting changes where it saves or
+// what it does. OFF by default, so the current single list shows.
+const SETTINGS_SPLIT_KEY = 'settingsSplitV1';
+export const settingsSplitEnabled = (): boolean => flagOn(SETTINGS_SPLIT_KEY);
+export const setSettingsSplit = (on: boolean): void => setFlag(SETTINGS_SPLIT_KEY, on);
