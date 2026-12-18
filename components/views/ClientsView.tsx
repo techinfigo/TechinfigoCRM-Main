@@ -313,11 +313,6 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
                 </div>
             </div>
           <Button onClick={handleRefresh} variant="outline" size="sm" isLoading={isRefreshing} leftIcon={<RefreshCw className="w-4 h-4" />}>Refresh</Button>
-          {canCreateClients && onSetupOwnBrand && !clients.some(c => c.isInternal) && (
-            <Button onClick={onSetupOwnBrand} variant="outline" size="sm" title="Track Techinfigo's own posts, projects and tasks here. Never billed, not counted in revenue or client numbers.">
-              {clients.some(c => /techinfigo/i.test(`${c.companyName || ''} ${c.name}`)) ? 'Mark Techinfigo as own brand' : 'Add Techinfigo (own brand)'}
-            </Button>
-          )}
           {canCreateClients && (
             <Button onClick={onAddClient} variant="primary" size="sm" leftIcon={<PlusIcon />}>
               Add New Client
