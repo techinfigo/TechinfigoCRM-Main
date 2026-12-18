@@ -203,7 +203,8 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
     { key: 'Overview', label: 'Overview', members: ['Overview'] },
     { key: 'Work', label: 'Work', members: ['Projects', 'Campaigns'] },
     { key: 'Billing', label: 'Billing', members: ['Invoices', 'Payments'] },
-    { key: 'Content', label: 'Content', members: ['Calendar', 'Client CRM'] },
+    { key: 'Content', label: 'Content', members: ['Calendar'] },
+    { key: 'Portal', label: 'Portal', members: ['Client CRM'] },
     { key: 'Marketing Audits', label: 'Marketing Audits', members: ['Marketing Audits'] },
     { key: 'Files & Access', label: 'Files & Access', members: ['Credentials', 'Notes/Documents'] },
   ];
