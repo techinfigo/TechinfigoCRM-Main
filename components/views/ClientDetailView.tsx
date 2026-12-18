@@ -1,4 +1,5 @@
 import { inrShort } from '../../selectors/money';
+import { clientTabsMergedEnabled } from '../../phase2Flags';
 
 import React, { useState, ChangeEvent } from 'react';
 import { Client, Project, Campaign, Invoice, AppSettings, FeatureKey, PermissionAction, View, TeamMember, MarketingAuditRequest, ClientDocument, InvoiceStatus, ModalType, Proposal, Audit, Payment, PaymentMethod, Opportunity, AgreedService, BillReminder, BillingEvent, ClientPlanItem } from '../../types';
@@ -175,7 +176,7 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
   onUpdateClient,
   onSyncPortal
 }) => {
-  const [activeTab, setActiveTab] = useState<TabType>('Projects');
+  const [activeTab, setActiveTab] = useState<TabType>(clientTabsMergedEnabled() ? 'Overview' : 'Projects');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [showBacktrackConfirm, setShowBacktrackConfirm] = useState(false);
 
@@ -193,6 +194,29 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
   const handleTabChange = (tab: TabType) => {
     handleRequestActionWithDirtyCheck(() => setActiveTab(tab));
   };
+
+  // clientTabsMergedV1: group the 12 top-level tabs into ~6. Pure UI grouping —
+  // every content block below still renders by the same `activeTab` value, so the
+  // existing components and data are reused unchanged. Flag OFF = old layout.
+  const merged = clientTabsMergedEnabled();
+  const TAB_GROUPS: { key: string; label: string; members: TabType[] }[] = [
+    { key: 'Overview', label: 'Overview', members: ['Overview'] },
+    { key: 'Work', label: 'Work', members: ['Projects', 'Campaigns'] },
+    { key: 'Billing', label: 'Billing', members: ['Invoices', 'Payments'] },
+    { key: 'Content', label: 'Content', members: ['Calendar', 'Client CRM'] },
+    { key: 'Marketing Audits', label: 'Marketing Audits', members: ['Marketing Audits'] },
+    { key: 'Files & Access', label: 'Files & Access', members: ['Credentials', 'Notes/Documents'] },
+  ];
+  const subTabLabel = (t: TabType): string => (t === 'Client CRM' ? 'Portal' : t);
+  const groupKeyOf = (t: TabType): string => {
+    if (t === 'Campaign Reports') return 'Work';     // report is a toggle inside Campaigns
+    if (t === 'Opportunities') return 'Overview';    // shown as a section under Overview
+    const g = TAB_GROUPS.find((gr) => (gr.members as readonly string[]).includes(t));
+    return g ? g.key : 'Overview';
+  };
+  // Internal clients hide Invoices/Payments/Opportunities, so hide the Billing group too.
+  const visibleGroups = client.isInternal ? TAB_GROUPS.filter((g) => g.key !== 'Billing') : TAB_GROUPS;
+  const activeGroup = visibleGroups.find((g) => g.key === groupKeyOf(activeTab)) || visibleGroups[0];
   
   const detailItem = (label: string, value: React.ReactNode | undefined | null, className?: string) => (
     <div className={`py-1.5 ${className || ''}`}>
@@ -310,7 +334,21 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
         {/* The tab row scrolls sideways on its own (phones), so the page below never shifts. */}
         <div className="flex justify-between items-center px-4 py-2 bg-slate-50 dark:bg-slate-900 border-b border-border-base dark:border-border-muted sticky top-0 z-10 min-w-0 overflow-x-auto">
           <div className="flex border-b border-transparent -mb-[1px]">
-            {(client.isInternal ? TABS.filter((t) => t !== 'Invoices' && t !== 'Payments' && t !== 'Opportunities') : TABS).map((tab) => (
+            {merged
+              ? visibleGroups.map((g) => (
+                <button
+                  key={g.key}
+                  className={`px-3 py-3 text-xs sm:text-sm font-medium whitespace-nowrap border-b-2 transition-colors
+                    ${activeGroup?.key === g.key
+                      ? 'border-premium-accent text-premium-accent dark:border-premium-accent-dark dark:text-premium-accent-dark'
+                      : 'border-transparent text-text-muted hover:text-premium-accent dark:text-slate-400 dark:hover:text-premium-accent-dark'
+                    }`}
+                  onClick={() => handleTabChange(g.members[0])}
+                >
+                  {g.label}
+                </button>
+              ))
+              : (client.isInternal ? TABS.filter((t) => t !== 'Invoices' && t !== 'Payments' && t !== 'Opportunities') : TABS).map((tab) => (
               <button
                 key={tab}
                 className={`px-3 py-3 text-xs sm:text-sm font-medium whitespace-nowrap border-b-2 transition-colors
@@ -327,6 +365,37 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4" style={{ maxHeight: 'calc(100vh - 180px)' }}>
+          {/* clientTabsMergedV1: sub-tab pills inside a grouped tab (only when >1 member). */}
+          {merged && activeGroup && activeGroup.members.length > 1 && (
+            <div className="flex flex-wrap gap-1.5 mb-4">
+              {activeGroup.members.map((m) => {
+                const on = activeTab === m || (m === 'Campaigns' && activeTab === 'Campaign Reports');
+                return (
+                  <button
+                    key={m}
+                    onClick={() => handleTabChange(m)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${on ? 'bg-premium-accent text-white dark:bg-premium-accent-dark' : 'bg-slate-100 dark:bg-slate-800 text-text-muted dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
+                  >
+                    {subTabLabel(m)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {/* clientTabsMergedV1: Report toggle inside the Campaigns sub-tab. */}
+          {merged && (activeTab === 'Campaigns' || activeTab === 'Campaign Reports') && (
+            <div className="inline-flex gap-0.5 mb-4 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+              {([['Campaigns', 'Campaigns'], ['Campaign Reports', 'Report']] as [TabType, string][]).map(([t, lbl]) => (
+                <button
+                  key={t}
+                  onClick={() => handleTabChange(t)}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${activeTab === t ? 'bg-white dark:bg-slate-700 text-text-base dark:text-white shadow-sm' : 'text-text-muted dark:text-slate-400'}`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          )}
           {activeTab === 'Overview' && (
             <div className="space-y-4">
               {!client.isInternal && ((client.agreedServices && client.agreedServices.length > 0) || finance.advancePaid > 0) ? (
@@ -549,7 +618,11 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
             <ClientPortalTab client={client} plans={clientPlans} onUpdateClient={onUpdateClient} onSyncNow={() => onSyncPortal?.(client.id)} />
           )}
 
-          {activeTab === 'Opportunities' && (
+          {(activeTab === 'Opportunities' || (merged && activeTab === 'Overview' && !client.isInternal)) && (
+            <div className={merged && activeTab === 'Overview' ? 'mt-6 pt-5 border-t border-border-base dark:border-slate-700' : ''}>
+              {merged && activeTab === 'Overview' && (
+                <h3 className="text-sm font-bold text-text-heading dark:text-white mb-3">Opportunities (upsell)</h3>
+              )}
             <ClientOpportunitiesTab
               client={client}
               opportunities={opportunities}
@@ -562,6 +635,7 @@ const ClientDetailView: React.FC<ClientDetailViewProps> = ({
               proposals={proposals.filter((p) => p.clientId === client.id)}
               onOpenProposal={(p) => (p.design ? openModal('PROPOSAL_FORM', { proposal: p }) : onOpenProposalPanel?.(p))}
             />
+            </div>
           )}
 
           {activeTab === 'Marketing Audits' && (

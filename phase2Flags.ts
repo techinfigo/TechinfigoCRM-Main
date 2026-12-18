@@ -54,3 +54,10 @@ export const setWorkspaces = (on: boolean): void => setFlag(WORKSPACES_KEY, on);
 const PACKAGE_BUILDER_KEY = 'package_builder';
 export const packageBuilderEnabled = (): boolean => flagOn(PACKAGE_BUILDER_KEY);
 export const setPackageBuilder = (on: boolean): void => setFlag(PACKAGE_BUILDER_KEY, on);
+
+// clientTabsMergedV1: group the client detail page's 12 top-level tabs into ~6
+// (Overview, Work, Billing, Content, Marketing Audits, Files & Access). Pure UI
+// grouping — same components, same data. OFF by default, so the old layout shows.
+const CLIENT_TABS_MERGED_KEY = 'clientTabsMergedV1';
+export const clientTabsMergedEnabled = (): boolean => flagOn(CLIENT_TABS_MERGED_KEY);
+export const setClientTabsMerged = (on: boolean): void => setFlag(CLIENT_TABS_MERGED_KEY, on);

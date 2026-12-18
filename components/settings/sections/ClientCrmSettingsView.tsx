@@ -6,6 +6,7 @@ import { ClientStagesCard } from './ClientStagesCard';
 import { Phase2LeadStorageCard } from './Phase2LeadStorageCard';
 import { FeatureRolloutCard } from './FeatureRolloutCard';
 import { PackageBuilderCard } from './PackageBuilderCard';
+import { ClientTabsMergedCard } from './ClientTabsMergedCard';
 
 interface ClientCrmSettingsViewProps {
   hasPermission: (featureKey: FeatureKey, action: PermissionAction) => boolean;
@@ -82,6 +83,9 @@ export const ClientCrmSettingsView: React.FC<ClientCrmSettingsViewProps> = ({ ha
 
       {/* 5. Part K — Package Builder (My Agency) */}
       <PackageBuilderCard canManageData={canManageData} />
+
+      {/* 6. clientTabsMergedV1 — grouped client tabs (My Agency) */}
+      <ClientTabsMergedCard canManageData={canManageData} />
     </div>
   );
 };
