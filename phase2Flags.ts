@@ -57,7 +57,15 @@ export const setPackageBuilder = (on: boolean): void => setFlag(PACKAGE_BUILDER_
 
 // clientTabsMergedV1: group the client detail page's 12 top-level tabs into ~6
 // (Overview, Work, Billing, Content, Marketing Audits, Files & Access). Pure UI
-// grouping — same components, same data. OFF by default, so the old layout shows.
+// grouping — same components, same data. Default ON (the grouped layout is the
+// normal view); set explicitly to 'off' to fall back to the old 12-tab layout.
 const CLIENT_TABS_MERGED_KEY = 'clientTabsMergedV1';
-export const clientTabsMergedEnabled = (): boolean => flagOn(CLIENT_TABS_MERGED_KEY);
-export const setClientTabsMerged = (on: boolean): void => setFlag(CLIENT_TABS_MERGED_KEY, on);
+export const clientTabsMergedEnabled = (): boolean => {
+  try { return localStorage.getItem(CLIENT_TABS_MERGED_KEY) !== 'off'; } catch { return true; }
+};
+export const setClientTabsMerged = (on: boolean): void => {
+  try {
+    if (on) localStorage.removeItem(CLIENT_TABS_MERGED_KEY);
+    else localStorage.setItem(CLIENT_TABS_MERGED_KEY, 'off');
+  } catch { /* ignore storage errors */ }
+};
