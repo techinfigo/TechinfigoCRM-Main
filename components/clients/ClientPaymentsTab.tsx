@@ -36,7 +36,7 @@ export const ClientPaymentsTab: React.FC<{
   onOpenInvoice?: (invoice: Invoice) => void;
   // H2/H3: start a new service (creates a "Bill to make" reminder) and act on reminders.
   onStartService?: (clientId: string, data: { serviceName: string; rate: number; billingType: ServiceBillingType; gst: boolean; startDate: string; billBy: string; advance: number; advanceMethod: PaymentMethod }) => void;
-  onMakeBill?: (client: Client, reminder: BillReminder) => void;
+  onMakeBill?: (client: Client, reminder?: BillReminder) => void;
   onReminderDone?: (clientId: string, reminderId: string) => void;
   onStopService?: (clientId: string, serviceId: string) => void;
 }> = ({ client, invoices, payments, onAddPayment, onDeletePayment, onOpenInvoice, onStartService, onMakeBill, onReminderDone, onStopService }) => {
@@ -46,7 +46,7 @@ export const ClientPaymentsTab: React.FC<{
   // event log (type changes, services) merged with the live ledger (bills +
   // payments). Read-only: never edited, corrections are added as new entries.
   const billingHistory = useMemo(() => {
-    type Row = { at: string; tone: 'type' | 'service' | 'bill' | 'pay'; title: string; sub?: string };
+    type Row = { at: string; tone: 'type' | 'service' | 'bill' | 'pay'; title: string; sub?: string; amount?: number; method?: string; forLabel?: string };
     const rows: Row[] = [];
     (client.billingHistory || []).forEach((e) => {
       rows.push({
@@ -60,7 +60,7 @@ export const ClientPaymentsTab: React.FC<{
       if (r.kind === 'invoice') {
         rows.push({ at: r.date, tone: 'bill', title: `${r.label} · ${inrFull(r.billed)}`, sub: undefined });
       } else {
-        rows.push({ at: r.date, tone: 'pay', title: `Payment · ${inrFull(r.received)}`, sub: [r.method, r.label !== 'Payment' ? r.label : ''].filter(Boolean).join(' · ') || undefined });
+        rows.push({ at: r.date, tone: 'pay', title: `Payment · ${inrFull(r.received)}`, sub: [r.method, r.label !== 'Payment' ? r.label : ''].filter(Boolean).join(' · ') || undefined, amount: r.received, method: r.method, forLabel: r.label !== 'Payment' ? r.label : undefined });
       }
     });
     return rows.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
@@ -188,10 +188,19 @@ export const ClientPaymentsTab: React.FC<{
 
       {/* Actions */}
       <div className="flex flex-wrap gap-2">
+        {onMakeBill && (
+          <button
+            type="button"
+            onClick={() => onMakeBill(client)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold hover:opacity-90"
+          >
+            <FileText className="w-4 h-4" /> Make bill
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold hover:opacity-90"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold text-text-base dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
         >
           <Plus className="w-4 h-4" /> Add payment
         </button>
@@ -423,10 +432,28 @@ export const ClientPaymentsTab: React.FC<{
                     <span className={`shrink-0 w-7 h-7 rounded-full grid place-items-center ${dot}`}>{icon}</span>
                     {i < billingHistory.length - 1 && <span className="w-px flex-1 bg-border-base dark:bg-slate-700 mt-1" />}
                   </div>
-                  <div className="min-w-0 pt-0.5">
+                  <div className="min-w-0 pt-0.5 flex-1">
                     <p className="text-sm font-semibold text-text-heading dark:text-white">{r.title}</p>
                     <p className="text-[11px] text-text-muted">{fmtDate(r.at)}{r.sub ? ` · ${r.sub}` : ''}</p>
                   </div>
+                  {r.tone === 'pay' && r.amount != null && wa && (
+                    <a
+                      href={`https://wa.me/${wa}?text=${encodeURIComponent([
+                        `Payment Receipt — Techinfigo`,
+                        `Client: ${client.name}`,
+                        `Date: ${fmtDate(r.at)}`,
+                        `Received: ${inrFull(r.amount)}${r.method ? ` (${r.method})` : ''}`,
+                        r.forLabel ? `For: ${r.forLabel}` : '',
+                        acc.due > 0.5 ? `Balance due: ${inrFull(acc.due)}` : `Balance: Settled`,
+                        `Thank you!`,
+                      ].filter(Boolean).join('\n'))}`}
+                      target="_blank" rel="noopener noreferrer"
+                      title="Send a receipt for this payment on WhatsApp"
+                      className="shrink-0 self-center inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-border-base dark:border-slate-600 text-emerald-700 dark:text-emerald-400"
+                    >
+                      <Receipt className="w-3.5 h-3.5" /> Receipt
+                    </a>
+                  )}
                 </li>
               );
             })}
