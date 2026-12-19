@@ -106,3 +106,9 @@ export const setClientLeadsOut = (on: boolean): void => setFlag(CLIENT_LEADS_OUT
 const CONTENT_CALENDAR_KEY = 'contentCalendarV1';
 export const contentCalendarEnabled = (): boolean => flagOn(CONTENT_CALENDAR_KEY);
 export const setContentCalendar = (on: boolean): void => setFlag(CONTENT_CALENDAR_KEY, on);
+
+// errorLogV1: built-in error tracking + "Report a problem" (own DB, no third party).
+// OFF (default) = no logging, no Error Log screen, no report button — exactly as today.
+const ERROR_LOG_KEY = 'errorLogV1';
+export const errorLogEnabled = (): boolean => flagOn(ERROR_LOG_KEY);
+export const setErrorLog = (on: boolean): void => setFlag(ERROR_LOG_KEY, on);
