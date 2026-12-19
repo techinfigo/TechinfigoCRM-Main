@@ -112,3 +112,9 @@ export const setContentCalendar = (on: boolean): void => setFlag(CONTENT_CALENDA
 const ERROR_LOG_KEY = 'errorLogV1';
 export const errorLogEnabled = (): boolean => flagOn(ERROR_LOG_KEY);
 export const setErrorLog = (on: boolean): void => setFlag(ERROR_LOG_KEY, on);
+
+// consentRecordV1: DPDP consent popup + tamper-proof consent records (app + CRM + portal).
+// OFF (default) = no consent popup, no records, exactly as today.
+const CONSENT_RECORD_KEY = 'consentRecordV1';
+export const consentRecordEnabled = (): boolean => flagOn(CONSENT_RECORD_KEY);
+export const setConsentRecord = (on: boolean): void => setFlag(CONSENT_RECORD_KEY, on);
