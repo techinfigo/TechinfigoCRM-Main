@@ -151,6 +151,7 @@ import { useDiagnostics } from "./hooks/useDiagnostics";
 import { UrlErrorBanner } from "./components/common/UrlErrorBanner";
 import NeedsAttentionPanel from "./components/NeedsAttentionPanel";
 import { wireGlobalErrorHandlers, setErrorContext } from "./services/errorLog";
+import ReportProblemButton from "./components/ReportProblemButton";
 import { auth, isFirebaseConfigured } from "./firebase";
 import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSync";
 import { saveLeadToCloud, deleteLeadFromCloud, subscribeToLeads } from "./leadSync";
@@ -3336,6 +3337,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
       </div>
 
       <ToastContainer toasts={toasts} removeToast={removeToast} />
+      <ReportProblemButton />
 
       {/* Project Detail View Modal */}
       {selectedProject && (
