@@ -141,6 +141,9 @@ export const contentReply = (clientId: string, planId: string, text: string) => 
 export const acceptSuggestion = (clientId: string, planId: string) => call<{ ok: true }>({ action: 'acceptSuggestion', clientId, planId });
 export const returnSuggestion = (clientId: string, planId: string, reason: string) => call<{ ok: true }>({ action: 'returnSuggestion', clientId, planId, reason });
 
+// errorLogV1 Stage 2: ask the server to email the agency on a serious error (grouped + rate-limited server-side).
+export const sendErrorAlert = (p: { sig: string; message: string; page: string; action: string; count: number }) => call<{ ok: true; alert: string }>({ action: 'errorAlert', ...p });
+
 /** A readable starter password, e.g. "jain-4821". The client can change it. */
 export function makePassword(client: Client): string {
   const word = (client.companyName || client.name || 'client').toLowerCase().replace(/[^a-z]/g, '').slice(0, 6) || 'client';

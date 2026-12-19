@@ -57,6 +57,10 @@ export function logError(input: LogInput): void {
     void setDoc(doc(db, 'users', uid, 'errorLogs', id), base, { merge: true })
       .then(() => setDoc(doc(db, 'users', uid, 'errorLogs', id), { firstAt: serverTimestamp(), resolved: false }, { merge: true }).catch(() => {}))
       .catch(() => {});
+    // Stage 2: serious (not user-reported) errors email the agency — server rate-limits.
+    if (!input.reported && isSerious(input)) {
+      void import('./portal').then((m) => m.sendErrorAlert({ sig: id, message, page, action, count: 1 }).catch(() => {})).catch(() => {});
+    }
   } catch { /* logging must never break the app */ }
 }
 
