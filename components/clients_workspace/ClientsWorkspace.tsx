@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDismiss } from '../../hooks/useDismiss';
 import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
-import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
+import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, setPortalRolePerms, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
 import { leadPowersEnabled, templateAwareFieldsEnabled } from '../../phase2Flags';
 
 /**
@@ -1311,6 +1311,35 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
   const tick = (v: boolean) => v ? <Check className="w-4 h-4 text-emerald-600 inline" /> : <X className="w-4 h-4 text-[#cbd5e1] dark:text-slate-600 inline" />;
   const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm';
 
+  // #4 Lead powers (leadPowersV1): effective perms = role preset + admin overrides.
+  // Flag OFF or no override saved => identical to the plain preset (no change).
+  const powersEditable = leadPowersEnabled();
+  const rolePerms = client.rolePerms || {};
+  const effPerms = (role: string): PermRow => {
+    const base = CRM_ROLE_PRESETS[(role || '').toLowerCase()] || CRM_ROLE_PRESETS.sales;
+    if (!powersEditable) return base;
+    return { ...base, ...(rolePerms[(role || '').toLowerCase()] || {}) } as PermRow;
+  };
+  const toggleRolePower = (role: string, key: keyof PermRow) => {
+    if (!onUpdateClient) return;
+    const r = (role || '').toLowerCase();
+    const cur = effPerms(r)[key] as boolean;
+    const next: Record<string, Record<string, boolean>> = { ...rolePerms, [r]: { ...(rolePerms[r] || {}), [key as string]: !cur } };
+    const entry = { id: `act-rp-${Date.now()}`, action: `Role "${r}" power "${key as string}" → ${!cur ? 'ON' : 'OFF'}`, timestamp: new Date().toISOString(), icon: 'note' as const };
+    onUpdateClient({ ...client, rolePerms: next, recentActivity: [entry, ...(client.recentActivity || [])].slice(0, 200) });
+    if (client.id) setPortalRolePerms(client.id, next).catch(() => { /* portal push best-effort; CRM copy already saved */ });
+  };
+  const resetRolePowers = (role: string) => {
+    if (!onUpdateClient) return;
+    const r = (role || '').toLowerCase();
+    const next = { ...rolePerms };
+    delete next[r];
+    onUpdateClient({ ...client, rolePerms: next });
+    if (client.id) setPortalRolePerms(client.id, next).catch(() => { /* best-effort */ });
+  };
+  const rolesInUse = Array.from(new Set(members.map((m) => (m.role || 'sales').toLowerCase()).filter((r) => CRM_ROLE_PRESETS[r])));
+  const editableCols = PERM_COLS.filter(([k]) => k !== 'view'); // 'view' stays always-on
+
   return (
     <div className="max-w-5xl mx-auto space-y-5">
       <div className="flex items-center gap-2">
@@ -1374,10 +1403,50 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
         </div>
       </div>
 
+      {/* #4 Lead powers: editable per-role powers (leadPowersV1 ON). Flag OFF hides this. */}
+      {powersEditable && rolesInUse.length > 0 && (
+        <div className={`${card} p-5`}>
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-1">Edit role powers</p>
+          <p className="text-[11px] text-[#5b7175] dark:text-slate-400 mb-3">Tap a cell to turn a power on or off for a whole role. Changes apply to every member with that role at their next login. &ldquo;Reset&rdquo; puts a role back to its default.</p>
+          <div className="overflow-x-auto -mx-1 px-1">
+            <table className="w-full text-sm min-w-[720px]">
+              <thead>
+                <tr className="text-[10px] uppercase text-[#5b7175] dark:text-slate-400">
+                  <th className="text-left py-2 pr-2">Role</th>
+                  {editableCols.map(([, label]) => <th key={label} className="py-2 px-1 text-center">{label}</th>)}
+                  <th className="py-2 px-1 text-center">Reset</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rolesInUse.map((role) => {
+                  const p = effPerms(role);
+                  const dirty = !!rolePerms[role] && Object.keys(rolePerms[role]).length > 0;
+                  return (
+                    <tr key={role} className="border-t border-black/5 dark:border-white/5">
+                      <td className="py-2 pr-2 font-semibold capitalize text-[#001d21] dark:text-[#faf6ed]">{role}{dirty && <span className="ml-1 text-[9px] font-bold text-[#fcb632] align-top">•edited</span>}</td>
+                      {editableCols.map(([key]) => (
+                        <td key={key} className="py-2 px-1 text-center">
+                          <button type="button" onClick={() => toggleRolePower(role, key)} aria-pressed={p[key] as boolean} className="inline-grid place-items-center w-7 h-7 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition" title={`${p[key] ? 'On' : 'Off'} — tap to toggle`}>
+                            {p[key] ? <Check className="w-4 h-4 text-emerald-600" /> : <X className="w-4 h-4 text-[#cbd5e1] dark:text-slate-600" />}
+                          </button>
+                        </td>
+                      ))}
+                      <td className="py-2 px-1 text-center">
+                        <button type="button" onClick={() => resetRolePowers(role)} disabled={!dirty} className="text-[10px] font-bold text-[#5b7175] hover:text-[#001d21] dark:hover:text-[#faf6ed] disabled:opacity-30">Reset</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Team & permission matrix */}
       <div className={`${card} p-5`}>
         <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-1">Team &amp; permissions</p>
-        <p className="text-[11px] text-[#5b7175] dark:text-slate-400 mb-3 flex items-center gap-1"><Lock className="w-3 h-3" /> Controlled by Techinfigo — set in the main CRM. Shown from each member&rsquo;s role.</p>
+        <p className="text-[11px] text-[#5b7175] dark:text-slate-400 mb-3 flex items-center gap-1"><Lock className="w-3 h-3" /> {powersEditable ? 'Each member\u2019s powers, from their role (with your edits above).' : 'Controlled by Techinfigo — set in the main CRM. Shown from each member\u2019s role.'}</p>
         {loading ? <p className="text-sm text-[#5b7175] flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> loading…</p> : members.length === 0 ? (
           <p className="text-sm text-[#5b7175] dark:text-slate-400">No team members yet.</p>
         ) : (
@@ -1392,7 +1461,7 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
               </thead>
               <tbody>
                 {members.map((mem, i) => {
-                  const p = CRM_ROLE_PRESETS[(mem.role || '').toLowerCase()] || CRM_ROLE_PRESETS.sales;
+                  const p = effPerms(mem.role);
                   return (
                     <tr key={i} className="border-t border-black/5 dark:border-white/5">
                       <td className="py-2 pr-2">

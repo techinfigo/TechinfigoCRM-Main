@@ -342,6 +342,10 @@ export interface Client {
     /** Part M (M2): which powers the Client Admin may manage themselves.
      *  key → true means "Client Admin can manage"; missing/false means "Only Techinfigo". */
     delegatedPowers?: Record<string, boolean>;
+    /** #4 Lead powers (leadPowersV1): per-role power overrides the admin sets in the
+     *  Access screen. role -> { permKey -> bool }. Empty/missing = use the role preset
+     *  (no change). Only overridden keys are stored; the portal layers these at login. */
+    rolePerms?: Record<string, Record<string, boolean>>;
     /** Access credentials vault for handover (plain text — sensitive). */
     accessCredentials?: AccessCredential[];
     convertedFromLeadId?: string;

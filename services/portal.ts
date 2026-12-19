@@ -76,6 +76,9 @@ export const setPortalFeatures = (clientId: string, features: string[]) => call<
 /** Step 2: switch a client's portal to the new 5-stage pipeline ('v2') or back to legacy (''). */
 export const setPortalStageModel = (clientId: string, model: 'v2' | '') => call<{ ok: true }>({ action: 'stageModel', clientId, model });
 
+/** #4 Lead powers (leadPowersV1): push per-role power overrides to the portal. */
+export const setPortalRolePerms = (clientId: string, rolePerms: Record<string, Record<string, boolean>>) => call<{ ok: true }>({ action: 'rolePerms', clientId, rolePerms });
+
 /** Step 7: the client's lead-capture webhook base URL. */
 export const WEBHOOK_BASE = `${(process.env.WEBSITE_URL || 'https://www.techinfigo.com').replace(/\/$/, '')}/api/hooks/in`;
 /** Step 7: get a client's lead-capture webhook token. */
