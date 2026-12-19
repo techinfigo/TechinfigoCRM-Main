@@ -150,6 +150,7 @@ import { useReminders } from "./hooks/useReminders";
 import { useDiagnostics } from "./hooks/useDiagnostics";
 import { UrlErrorBanner } from "./components/common/UrlErrorBanner";
 import NeedsAttentionPanel from "./components/NeedsAttentionPanel";
+import { wireGlobalErrorHandlers, setErrorContext } from "./services/errorLog";
 import { auth, isFirebaseConfigured } from "./firebase";
 import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSync";
 import { saveLeadToCloud, deleteLeadFromCloud, subscribeToLeads } from "./leadSync";
@@ -280,6 +281,9 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   // refresh. currentUid is stable for the lifetime of this component — the
   // AuthGate wrapper only mounts App after sign-in completes.
   const currentUid = isFirebaseConfigured ? auth.currentUser?.uid ?? null : null;
+  // errorLogV1: attach global error handlers once, and keep the log context fresh.
+  useEffect(() => { wireGlobalErrorHandlers(); }, []);
+  useEffect(() => { setErrorContext({ role: currentUser?.role || '', clientId: selectedClientId && selectedClientId !== 'all' ? selectedClientId : '' }); }, [currentUser?.role, selectedClientId]);
   // Ids of tasks the user deleted locally. The cloud snapshot can briefly still
   // include a just-deleted task (delete is async / eventually consistent), which
   // would otherwise re-add it. We filter these out of every hydration.

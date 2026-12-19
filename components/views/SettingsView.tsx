@@ -22,6 +22,7 @@ import { CalendarSettingsView } from '@/components/settings/sections/CalendarSet
 import { NotificationsSettingsView } from '@/components/settings/sections/NotificationsSettingsView';
 import { AutomationSettingsView } from '@/components/settings/sections/AutomationSettingsView';
 import { SystemLogsSettingsView } from '@/components/settings/sections/SystemLogsSettingsView';
+import { ErrorLogSettingsView } from '@/components/settings/sections/ErrorLogSettingsView';
 import { ApiWebhooksSettingsView } from '@/components/settings/sections/ApiWebhooksSettingsView';
 import { DataExportSettingsView } from '@/components/settings/sections/DataExportSettingsView';
 import { ClientCrmSettingsView } from '@/components/settings/sections/ClientCrmSettingsView';
@@ -127,6 +128,9 @@ export const SettingsView: React.FC<SettingsViewProps> = (props) => {
 
       case 'systemLogs':
         return <SystemLogsSettingsView activityHistory={props.activityHistory} teamMembers={props.teamMembers} />;
+
+      case 'errorLog':
+        return <ErrorLogSettingsView />;
       
       case 'formResponses':
         return <FormResponsesSettingsView />;

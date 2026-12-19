@@ -1,6 +1,7 @@
 
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { Button } from './Button';
+import { logError } from '../../services/errorLog';
 
 interface ErrorBoundaryProps {
   children?: ReactNode;
@@ -20,6 +21,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("Uncaught error:", error, errorInfo);
+    // errorLogV1: record the crash (no-op when the flag is OFF; never throws).
+    logError({ action: 'render crash (ErrorBoundary)', message: error?.message || String(error), stack: (error?.stack || '') + '\n' + (errorInfo?.componentStack || '') });
   }
   
   private handleReload = () => {
