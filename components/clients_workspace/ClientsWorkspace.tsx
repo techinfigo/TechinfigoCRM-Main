@@ -3,7 +3,7 @@ import { useDismiss } from '../../hooks/useDismiss';
 import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
 import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
-import { leadPowersEnabled } from '../../phase2Flags';
+import { leadPowersEnabled, templateAwareFieldsEnabled } from '../../phase2Flags';
 
 /**
  * Phase 4 — Clients workspace (Option C: teal band + cards, light & dark).
@@ -57,6 +57,15 @@ function interestTagLabel(businessType?: string): { one: string; many: string } 
   if (t === 'realestate') return { one: 'Property / Project', many: 'Properties / Projects' };
   if (t === 'coaching') return { one: 'Course', many: 'Courses' };
   if (['clinic', 'hospital', 'dental', 'eye', 'diagnostics', 'medical'].includes(t)) return { one: 'Treatment', many: 'Treatments' };
+  // templateAwareFieldsV1 (#5): cover the remaining templates too, so the lead
+  // tag label matches the business (Plan, Product, Booking) instead of the
+  // generic default. Flag OFF keeps the old default for these.
+  if (templateAwareFieldsEnabled()) {
+    if (t === 'hotel') return { one: 'Plan / Package', many: 'Plans / Packages' };
+    if (t === 'retail') return { one: 'Product', many: 'Products' };
+    if (t === 'restaurant') return { one: 'Booking / Order', many: 'Bookings / Orders' };
+    if (t === 'd2c') return { one: 'Product', many: 'Products' };
+  }
   return { one: 'Product / Service', many: 'Products / Services' };
 }
 // A small fixed palette for new tags.
