@@ -134,9 +134,12 @@ export const ackPortalActions = (ids: string[]) => call<{ ok: true }>({ action: 
 
 // contentCalendarV1 Stage 5: "Needs my attention" — content approvals / change requests
 // / edits by clients. Read-only feed; mark reviewed to clear.
-export type ContentReview = { id: string; clientId: string; planId: string; cact: 'approve' | 'change' | 'edit'; field?: string; topic: string; format: string; comment?: string; by: string; at: number };
+export type ContentReview = { id: string; clientId: string; planId: string; cact: 'approve' | 'change' | 'edit' | 'comment' | 'suggest'; field?: string; topic: string; format: string; comment?: string; by: string; at: number };
 export const pullContentReviews = () => call<{ reviews: ContentReview[] }>({ action: 'contentReviews' }).then((r) => r.reviews || []);
 export const markContentReviewed = (ids: string[]) => call<{ ok: true }>({ action: 'contentReviewed', ids });
+export const contentReply = (clientId: string, planId: string, text: string) => call<{ ok: true }>({ action: 'contentReply', clientId, planId, text });
+export const acceptSuggestion = (clientId: string, planId: string) => call<{ ok: true }>({ action: 'acceptSuggestion', clientId, planId });
+export const returnSuggestion = (clientId: string, planId: string, reason: string) => call<{ ok: true }>({ action: 'returnSuggestion', clientId, planId, reason });
 
 /** A readable starter password, e.g. "jain-4821". The client can change it. */
 export function makePassword(client: Client): string {
