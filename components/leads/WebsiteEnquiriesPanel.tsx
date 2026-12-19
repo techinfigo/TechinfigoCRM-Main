@@ -41,6 +41,10 @@ export type Enquiry = {
   status: EnquiryStatus;
   spamReasons: string[];
   createdAt: Date | null;
+  // Form-to-CRM mapping: structured fields the intake mapper found.
+  address?: string | null;
+  formDetails?: Record<string, string> | null;
+  requestedDate?: string | null;
 };
 
 const SPAM_REASON_LABELS: Record<string, string> = {
@@ -99,6 +103,9 @@ function toEnquiry(id: string, d: Record<string, unknown>): Enquiry {
     status: (s(d.status) as EnquiryStatus) ?? 'new',
     spamReasons: Array.isArray(d.spamReasons) ? (d.spamReasons as string[]) : [],
     createdAt: ts?.toDate ? ts.toDate() : null,
+    address: s(d.address),
+    formDetails: d.formDetails && typeof d.formDetails === 'object' ? (d.formDetails as Record<string, string>) : null,
+    requestedDate: s(d.requestedDate),
   };
 }
 
@@ -195,6 +202,12 @@ export function toLead(e: Enquiry): Lead {
   ]
     .filter(Boolean)
     .join('\n\n');
+  // Form-to-CRM mapping: unknown fields → Form details; a valid booking date → move the
+  // lead to stage 3 ("interested") — forward only, requested (not confirmed). The date is
+  // kept in details so it's visible. Only applies when the date actually parsed.
+  const validDate = e.requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(e.requestedDate) ? e.requestedDate : '';
+  const details: Record<string, string> = { ...(e.formDetails || {}) };
+  if (validDate) details['Requested date'] = validDate;
   return {
     // Check-up leads get a fixed id, so two open devices never add the same one twice.
     id: e.checkup ? `lead-enq-${e.id}` : `lead-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -203,12 +216,15 @@ export function toLead(e: Enquiry): Lead {
     phone: e.phone ?? undefined,
     companyName: e.businessName ?? undefined,
     website: e.website ?? undefined,
+    address: e.address ?? undefined,
     source: mainSource(sourceLabel(e)),
     status: 'New Lead',
     dateAdded: (e.createdAt ?? new Date()).toISOString(),
     notes,
     leadType: e.checkup ? (e.checkup.biz === 'd2c' ? 'D2C' : 'General') : e.needs.some((n) => /d2c|store/i.test(n)) ? 'D2C' : 'General',
     ...(e.clientId ? { clientId: e.clientId } : {}),
+    ...(Object.keys(details).length ? { details } : {}),
+    ...(validDate ? { clientStage: 'interested', clientStageAt: new Date().toISOString() } : {}),
     ...(e.checkup ? { checkup: e.checkup, serviceInterest: e.needs, tags: [CHECKUP_BIZ[e.checkup.biz] || 'Other', ...(e.checkup.hot ? ['🔥 Hot'] : [])] } : {}),
   } as Lead;
 }

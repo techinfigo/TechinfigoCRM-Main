@@ -213,6 +213,10 @@ export function buildSnapshot(
         address: l.address || '',
         source: l.source || '',
         status: (l.status === 'Audit in Progress' ? 'Contacted' : l.status) as 'New Lead' | 'Contacted' | 'Proposal Sent' | 'Negotiation' | 'Closed Won' | 'Closed Lost',
+        // Form mapping: surface the client stage (e.g. a website booking date moved the
+        // lead to "interested") so the portal shows it on the right stage. Only emitted
+        // when set — leads without a clientStage are unchanged (derive from status).
+        ...(l.clientStage ? { stage: clientStageLabel(client.portal?.businessType, l.clientStage as ClientStageId) } : {}),
         note: l.notes || '',
         at: l.dateAdded || '',
         nextFollowUp: l.nextFollowUpDateTime || '',
