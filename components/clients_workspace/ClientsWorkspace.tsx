@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDismiss } from '../../hooks/useDismiss';
 import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
-import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, setPortalRolePerms, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
+import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, setPortalRolePerms, setPortalRoleStages, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
 import { leadPowersEnabled, templateAwareFieldsEnabled } from '../../phase2Flags';
 
 /**
@@ -1340,6 +1340,32 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
   const rolesInUse = Array.from(new Set(members.map((m) => (m.role || 'sales').toLowerCase()).filter((r) => CRM_ROLE_PRESETS[r])));
   const editableCols = PERM_COLS.filter(([k]) => k !== 'view'); // 'view' stays always-on
 
+  // #4 Stage 2 (leadPowersV1): per-role allowed pipeline stages. Empty = all (no change).
+  const roleStages = client.roleStages || {};
+  const stageIdsAllowed = (role: string): string[] => roleStages[(role || '').toLowerCase()] || [];
+  const toggleRoleStage = (role: string, stageId: ClientStageId) => {
+    if (!onUpdateClient) return;
+    const r = (role || '').toLowerCase();
+    const cur = stageIdsAllowed(r);
+    // A role with no list = all stages. First tap builds a list from all stages minus the
+    // tapped one (i.e. "hide this stage"); after that it's a plain toggle.
+    const base = cur.length ? cur : (CLIENT_STAGE_IDS as readonly string[]).slice();
+    const next = base.includes(stageId) ? base.filter((s) => s !== stageId) : [...base, stageId];
+    const map = { ...roleStages, [r]: next };
+    if (next.length === 0 || next.length === CLIENT_STAGE_IDS.length) delete map[r]; // full set or empty = all (store nothing)
+    const entry = { id: `act-rs-${Date.now()}`, action: `Role "${r}" stage access changed`, timestamp: new Date().toISOString(), icon: 'note' as const };
+    onUpdateClient({ ...client, roleStages: map, recentActivity: [entry, ...(client.recentActivity || [])].slice(0, 200) });
+    if (client.id) setPortalRoleStages(client.id, map).catch(() => { /* best-effort portal push */ });
+  };
+  const resetRoleStages = (role: string) => {
+    if (!onUpdateClient) return;
+    const r = (role || '').toLowerCase();
+    const map = { ...roleStages };
+    delete map[r];
+    onUpdateClient({ ...client, roleStages: map });
+    if (client.id) setPortalRoleStages(client.id, map).catch(() => { /* best-effort */ });
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-5">
       <div className="flex items-center gap-2">
@@ -1439,6 +1465,32 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* #4 Stage 2: per-role stage access (leadPowersV1 ON). Flag OFF hides this. */}
+      {powersEditable && rolesInUse.length > 0 && (
+        <div className={`${card} p-5`}>
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-1">Stage access per role</p>
+          <p className="text-[11px] text-[#5b7175] dark:text-slate-400 mb-3">Choose which pipeline stages each role can see. All stages are on by default — tap a stage to hide it from that role. Takes effect at the member&rsquo;s next login.</p>
+          <div className="space-y-3">
+            {rolesInUse.map((role) => {
+              const allowed = stageIdsAllowed(role);
+              const limited = allowed.length > 0;
+              const isOn = (id: string) => !limited || allowed.includes(id);
+              return (
+                <div key={role} className="flex flex-wrap items-center gap-2">
+                  <span className="w-20 shrink-0 text-xs font-bold capitalize text-[#001d21] dark:text-[#faf6ed]">{role}</span>
+                  {CLIENT_STAGE_IDS.map((id) => (
+                    <button key={id} type="button" onClick={() => toggleRoleStage(role, id)} aria-pressed={isOn(id)} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${isOn(id) ? 'bg-[#fcb632] text-[#001d21]' : 'bg-black/5 dark:bg-white/10 text-[#5b7175] line-through'}`}>
+                      {clientStageLabel(businessType, id)}
+                    </button>
+                  ))}
+                  {limited && <button type="button" onClick={() => resetRoleStages(role)} className="text-[10px] font-bold text-[#5b7175] hover:text-[#001d21] dark:hover:text-[#faf6ed]">Reset (all)</button>}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -346,6 +346,9 @@ export interface Client {
      *  Access screen. role -> { permKey -> bool }. Empty/missing = use the role preset
      *  (no change). Only overridden keys are stored; the portal layers these at login. */
     rolePerms?: Record<string, Record<string, boolean>>;
+    /** #4 Stage 2 (leadPowersV1): per-role allowed pipeline stage ids. role -> [stageId].
+     *  Empty/missing = all stages (no change). The portal filters leads to these stages. */
+    roleStages?: Record<string, string[]>;
     /** Access credentials vault for handover (plain text — sensitive). */
     accessCredentials?: AccessCredential[];
     convertedFromLeadId?: string;

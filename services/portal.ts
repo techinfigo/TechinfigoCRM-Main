@@ -79,6 +79,9 @@ export const setPortalStageModel = (clientId: string, model: 'v2' | '') => call<
 /** #4 Lead powers (leadPowersV1): push per-role power overrides to the portal. */
 export const setPortalRolePerms = (clientId: string, rolePerms: Record<string, Record<string, boolean>>) => call<{ ok: true }>({ action: 'rolePerms', clientId, rolePerms });
 
+/** #4 Stage 2 (leadPowersV1): push per-role allowed stage ids to the portal. */
+export const setPortalRoleStages = (clientId: string, roleStages: Record<string, string[]>) => call<{ ok: true }>({ action: 'roleStages', clientId, roleStages });
+
 /** Step 7: the client's lead-capture webhook base URL. */
 export const WEBHOOK_BASE = `${(process.env.WEBSITE_URL || 'https://www.techinfigo.com').replace(/\/$/, '')}/api/hooks/in`;
 /** Step 7: get a client's lead-capture webhook token. */
