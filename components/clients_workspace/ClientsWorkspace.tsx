@@ -3,6 +3,7 @@ import { useDismiss } from '../../hooks/useDismiss';
 import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
 import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
+import { leadPowersEnabled } from '../../phase2Flags';
 
 /**
  * Phase 4 — Clients workspace (Option C: teal band + cards, light & dark).
@@ -1257,15 +1258,15 @@ const InterestTagManager: React.FC<{ client: Client; businessType: string; clien
 // Part M (M-a): Access Control — a read-only view of what a client has and what
 // each team member can do. Permissions are derived from each member's role
 // (members get their permissions from their role), mirroring the portal presets.
-type PermRow = { view: boolean; add: boolean; edit: boolean; del: boolean; download: boolean; leadScope: 'assigned' | 'all'; changeStage: boolean; markLost: boolean; markVisit: boolean; seeFullPhone: boolean; settings: boolean };
+type PermRow = { view: boolean; add: boolean; edit: boolean; del: boolean; download: boolean; leadScope: 'assigned' | 'team' | 'all'; changeStage: boolean; markLost: boolean; markVisit: boolean; seeFullPhone: boolean; settings: boolean; assign: boolean; import: boolean };
 const CRM_ROLE_PRESETS: Record<string, PermRow> = {
-  manager:   { view: true, add: true, edit: true, del: false, download: false, leadScope: 'all', changeStage: true, markLost: true, markVisit: true, seeFullPhone: true, settings: false },
-  sales:     { view: true, add: true, edit: true, del: false, download: false, leadScope: 'assigned', changeStage: true, markLost: true, markVisit: false, seeFullPhone: true, settings: false },
-  reception: { view: true, add: true, edit: false, del: false, download: false, leadScope: 'all', changeStage: true, markLost: false, markVisit: true, seeFullPhone: true, settings: false },
-  siteteam:  { view: true, add: true, edit: false, del: false, download: false, leadScope: 'assigned', changeStage: false, markLost: false, markVisit: true, seeFullPhone: true, settings: false },
+  manager:   { view: true, add: true, edit: true, del: false, download: false, leadScope: 'all', changeStage: true, markLost: true, markVisit: true, seeFullPhone: true, settings: false, assign: true, import: false },
+  sales:     { view: true, add: true, edit: true, del: false, download: false, leadScope: 'assigned', changeStage: true, markLost: true, markVisit: false, seeFullPhone: true, settings: false, assign: false, import: false },
+  reception: { view: true, add: true, edit: false, del: false, download: false, leadScope: 'all', changeStage: true, markLost: false, markVisit: true, seeFullPhone: true, settings: false, assign: true, import: false },
+  siteteam:  { view: true, add: true, edit: false, del: false, download: false, leadScope: 'assigned', changeStage: false, markLost: false, markVisit: true, seeFullPhone: true, settings: false, assign: false, import: false },
 };
 const PERM_COLS: [keyof PermRow, string][] = [
-  ['view', 'View'], ['add', 'Add'], ['edit', 'Edit'], ['del', 'Delete'], ['download', 'Download'],
+  ['view', 'View'], ['add', 'Add'], ['edit', 'Edit'], ['assign', 'Assign'], ['del', 'Delete'], ['download', 'Download'], ['import', 'Import'],
   ['changeStage', 'Change stage'], ['markLost', 'Mark Lost'], ['markVisit', 'Mark visit'], ['seeFullPhone', 'Full phone'], ['settings', 'Settings'],
 ];
 const MODULE_CATALOG: [string, string][] = [
@@ -1376,7 +1377,7 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
               <thead>
                 <tr className="text-[10px] uppercase text-[#5b7175] dark:text-slate-400">
                   <th className="text-left py-2 pr-2">Member</th>
-                  {PERM_COLS.map(([, label]) => <th key={label} className="py-2 px-1 text-center">{label}</th>)}
+                  {(leadPowersEnabled() ? PERM_COLS : PERM_COLS.filter(([k]) => k !== 'assign' && k !== 'import')).map(([, label]) => <th key={label} className="py-2 px-1 text-center">{label}</th>)}
                   <th className="py-2 px-1 text-center">Leads</th>
                 </tr>
               </thead>
@@ -1389,7 +1390,7 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
                         <div className="font-semibold text-[#001d21] dark:text-[#faf6ed]">{mem.name || mem.phone}</div>
                         <div className="text-[10px] text-[#5b7175] dark:text-slate-400 capitalize">{mem.role || 'staff'}</div>
                       </td>
-                      {PERM_COLS.map(([key]) => <td key={key} className="py-2 px-1 text-center">{tick(p[key] as boolean)}</td>)}
+                      {(leadPowersEnabled() ? PERM_COLS : PERM_COLS.filter(([k]) => k !== 'assign' && k !== 'import')).map(([key]) => <td key={key} className="py-2 px-1 text-center">{tick(p[key] as boolean)}</td>)}
                       <td className="py-2 px-1 text-center text-[11px] font-semibold">{p.leadScope === 'all' ? 'All' : 'Own'}</td>
                     </tr>
                   );
