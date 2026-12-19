@@ -99,3 +99,10 @@ export const setLeadPowers = (on: boolean): void => setFlag(LEAD_POWERS_KEY, on)
 const CLIENT_LEADS_OUT_KEY = 'clientLeadsOutV1';
 export const clientLeadsOutEnabled = (): boolean => flagOn(CLIENT_LEADS_OUT_KEY);
 export const setClientLeadsOut = (on: boolean): void => setFlag(CLIENT_LEADS_OUT_KEY, on);
+
+// contentCalendarV1: richer content calendar (bulk upload, script card, approve/change,
+// client edits + diff/history, comments, suggest-a-post) shared by the agency CRM and
+// the client portal. OFF (default) = today's content behaviour.
+const CONTENT_CALENDAR_KEY = 'contentCalendarV1';
+export const contentCalendarEnabled = (): boolean => flagOn(CONTENT_CALENDAR_KEY);
+export const setContentCalendar = (on: boolean): void => setFlag(CONTENT_CALENDAR_KEY, on);
