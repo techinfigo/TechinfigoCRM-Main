@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDismiss } from '../../hooks/useDismiss';
 import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
-import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, setPortalRolePerms, setPortalRoleStages, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
+import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, setPortalRolePerms, setPortalRoleStages, setPortalFieldMap, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
 import { leadPowersEnabled, templateAwareFieldsEnabled } from '../../phase2Flags';
 
 /**
@@ -867,6 +867,44 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string; clientId?: 
     if (clientId) getPortalWebhook(clientId).then((t) => { if (alive) setToken(t || ''); }).catch(() => { if (alive) setToken(''); });
     return () => { alive = false; };
   }, [clientId]);
+  // Form mapping: per-client override rows (their field name -> our field).
+  const [fmRows, setFmRows] = useState<{ from: string; to: string }[]>([]);
+  const [fmState, setFmState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  useEffect(() => {
+    let alive = true;
+    if (clientId) getClientExtras(clientId).then((x) => { if (alive) setFmRows(Object.entries(x.fieldMap || {}).map(([from, to]) => ({ from, to }))); }).catch(() => { /* ignore */ });
+    return () => { alive = false; };
+  }, [clientId]);
+  const FM_TARGETS = ['name', 'phone', 'email', 'address', 'message', 'company', 'city', 'source'];
+  const saveFieldMap = async () => {
+    if (!clientId) return;
+    setFmState('saving');
+    const map: Record<string, string> = {};
+    fmRows.forEach((r) => { const k = r.from.trim(); if (k && r.to) map[k] = r.to; });
+    try { await setPortalFieldMap(clientId, map); setFmState('saved'); setTimeout(() => setFmState('idle'), 1500); } catch { setFmState('idle'); }
+  };
+  const fieldMapCard = (
+    <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-5 mb-4">
+      <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400">Field mapping (optional)</p>
+      <p className="mt-1 text-xs text-[#5b7175] dark:text-slate-400">Most forms map automatically. Only if this client&rsquo;s form uses an odd field name we don&rsquo;t recognise, map it once here — <b>their field → our field</b>.</p>
+      <div className="mt-3 space-y-2">
+        {fmRows.map((r, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <input value={r.from} onChange={(e) => setFmRows((xs) => xs.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))} placeholder="their field, e.g. mob_no" className="flex-1 min-w-0 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#001d21] px-2.5 py-2 text-sm" />
+            <span className="text-[#5b7175]">→</span>
+            <select value={r.to} onChange={(e) => setFmRows((xs) => xs.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} className="rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#001d21] px-2.5 py-2 text-sm">
+              <option value="">our field…</option>{FM_TARGETS.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <button type="button" onClick={() => setFmRows((xs) => xs.filter((_, j) => j !== i))} className="text-[#5b7175] hover:text-rose-500 px-1" aria-label="Remove">✕</button>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <button type="button" onClick={() => setFmRows((xs) => [...xs, { from: '', to: '' }])} className="rounded-lg bg-black/5 dark:bg-white/10 text-[#001d21] dark:text-[#faf6ed] text-xs font-bold px-3 py-2">+ Add mapping</button>
+        <button type="button" onClick={saveFieldMap} disabled={fmState === 'saving' || !clientId} className="rounded-lg bg-[#fcb632] text-[#001d21] text-xs font-black px-4 py-2 disabled:opacity-50">{fmState === 'saving' ? 'Saving…' : fmState === 'saved' ? 'Saved ✓' : 'Save mapping'}</button>
+      </div>
+    </div>
+  );
   const hookUrl = token ? `https://www.techinfigo.com/api/hooks/in/${token}` : '';
   const copy = async () => { if (!hookUrl) return; try { await navigator.clipboard.writeText(hookUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } };
   const sendTest = async () => {
@@ -917,6 +955,7 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string; clientId?: 
   if (leads.length === 0) return (
     <div className="max-w-3xl mx-auto">
       {webhookCard}
+      {clientId && fieldMapCard}
       <EmptyState title="No leads yet" sub="Connect a source above and send a test. When leads come in, this shows which sources bring the most and which convert best." />
     </div>
   );
@@ -924,6 +963,7 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string; clientId?: 
   return (
     <div className="max-w-3xl mx-auto">
       {webhookCard}
+      {clientId && fieldMapCard}
       <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">Where leads come from · {rows.length} source{rows.length === 1 ? '' : 's'}</p>
       <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm divide-y divide-black/5 dark:divide-white/5">
         {rows.map((r, i) => (

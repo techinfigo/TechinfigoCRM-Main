@@ -2622,12 +2622,42 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             }}
             hasPermission={hasPermission}
             onImportLeads={(leadsToImport) => {
-              setLeads([...leadsToImport, ...leads], {
-                type: "batch",
-                payload: {},
-                description: `Imported ${leadsToImport.length} leads`,
+              // De-dupe by phone (last 10 digits) within the same client: a repeat phone
+              // is MERGED into the existing lead (note + any missing address/stage/details)
+              // instead of creating a second lead. Leads with no valid phone are kept as-is.
+              const d10 = (p: unknown) => String(p || "").replace(/\D/g, "").slice(-10);
+              const keyOf = (l: { phone?: string; clientId?: string }) => `${l.clientId || ""}|${d10(l.phone)}`;
+              const existing = new Map<string, boolean>();
+              leads.forEach((l) => { const k = d10(l.phone); if (k.length === 10) existing.set(keyOf(l), true); });
+              const seen = new Set<string>();
+              const fresh: typeof leadsToImport = [];
+              const merges = new Map<string, typeof leadsToImport>();
+              leadsToImport.forEach((nl) => {
+                const k = d10(nl.phone); const key = keyOf(nl);
+                if (k.length === 10 && (existing.has(key) || seen.has(key))) {
+                  (merges.get(key) || merges.set(key, []).get(key)!).push(nl);
+                } else { if (k.length === 10) seen.add(key); fresh.push(nl); }
               });
-              return leadsToImport.length;
+              let next = [...fresh, ...leads];
+              if (merges.size) {
+                next = next.map((l) => {
+                  const dups = merges.get(keyOf(l));
+                  if (!dups || !dups.length) return l;
+                  const extraNote = dups.map((x: any) => x.notes).filter(Boolean).join("\n");
+                  const withAddr = dups.find((x: any) => x.address);
+                  const withStage = dups.find((x: any) => x.clientStage);
+                  const mergedDetails = dups.reduce((acc: any, x: any) => ({ ...acc, ...(x.details || {}) }), {});
+                  return {
+                    ...l,
+                    notes: [l.notes, extraNote].filter(Boolean).join("\n\n"),
+                    ...(!(l as any).address && withAddr ? { address: (withAddr as any).address } : {}),
+                    ...((withStage as any)?.clientStage && !(l as any).clientStage ? { clientStage: (withStage as any).clientStage, clientStageAt: (withStage as any).clientStageAt } : {}),
+                    ...(Object.keys(mergedDetails).length ? { details: { ...((l as any).details || {}), ...mergedDetails } } : {}),
+                  } as typeof l;
+                });
+              }
+              setLeads(next, { type: "batch", payload: {}, description: `Imported ${fresh.length} leads` });
+              return fresh.length;
             }}
             onSelectLeadForDetail={setSelectedLead}
             onOpenAuditFormModal={(l) => openModal("AUDIT_FORM", { lead: l })}
