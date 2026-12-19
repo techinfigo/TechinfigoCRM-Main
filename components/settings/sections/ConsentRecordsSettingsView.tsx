@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { listConsentRecords, type ConsentRecord } from '../../../services/consent';
+import { listConsentRecords, recordConsent, type ConsentRecord } from '../../../services/consent';
+import { CONSENT_VERSION, CONSENT_PERMISSIONS } from '../../ConsentGate';
 
 // consentRecordV1 — Super Admin "Consent records" (agency only). Append-only proof of
 // permission: who / when / device / permissions / text-version / action. Read-only —
@@ -23,9 +24,22 @@ export const ConsentRecordsSettingsView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-bold text-[#001d21] dark:text-[#faf6ed]">Consent records</h2>
-        <p className="text-sm text-[#5b7175] dark:text-slate-400">Append-only proof that access was given with permission (DPDP). Records can never be edited or deleted. Clients never see this.</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-[#001d21] dark:text-[#faf6ed]">Consent records</h2>
+          <p className="text-sm text-[#5b7175] dark:text-slate-400">Append-only proof that access was given with permission (DPDP). Records can never be edited or deleted. Clients never see this.</p>
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            if (!window.confirm('Withdraw your consent? This records a withdrawal, keeps the earlier record, and you will see the consent screen again.')) return;
+            await recordConsent({ action: 'consent withdrawn', version: CONSENT_VERSION, permissions: CONSENT_PERMISSIONS, who: '', role: '', source: 'crm' });
+            try { localStorage.removeItem('consentAcceptedVersion'); } catch { /* ignore */ }
+            await load();
+            window.location.reload();
+          }}
+          className="shrink-0 rounded-xl text-sm font-bold px-3 py-2 bg-black/5 dark:bg-white/10 text-[#001d21] dark:text-[#faf6ed]"
+        >Withdraw consent</button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <select value={fAction} onChange={(e) => setFAction(e.target.value)} className={sel}><option value="">All actions</option><option value="consent given">Consent given</option><option value="consent withdrawn">Consent withdrawn</option></select>

@@ -26,10 +26,11 @@ export async function recordConsent(input: ConsentInput): Promise<boolean> {
     const device = (typeof navigator !== 'undefined' ? navigator.userAgent : '').slice(0, 200);
     const clientTime = Date.now();
     const perms = (input.permissions || []).map((p) => String(p).slice(0, 30)).slice(0, 20);
-    const hash = consentHash([input.who, input.role, input.clientId || '', perms.join(','), input.version, input.action, device, clientTime]);
+    const who = (String(input.who || '').trim() || auth.currentUser?.email || 'Agency user').slice(0, 120);
+    const hash = consentHash([who, input.role, input.clientId || '', perms.join(','), input.version, input.action, device, clientTime]);
     await addDoc(collection(db, 'users', uid, 'consentRecords'), {
       action: input.action, version: input.version, permissions: perms,
-      who: String(input.who || '').slice(0, 120), role: String(input.role || '').slice(0, 40), clientId: input.clientId || '',
+      who, role: String(input.role || '').slice(0, 40), clientId: input.clientId || '',
       device, source: input.source || 'crm', clientTime, at: serverTimestamp(), hash,
     });
     return true;
