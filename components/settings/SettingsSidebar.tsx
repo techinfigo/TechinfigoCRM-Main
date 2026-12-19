@@ -10,7 +10,7 @@ import {
 import {
     Settings, Users, Shield, Lock, CreditCard, LayoutGrid, Bell, Mail, PlusCircle, Link, FileSearch, Download, Store, Wallet, HeartPulse, Calculator
 } from 'lucide-react';
-import { packageBuilderEnabled, settingsSplitEnabled, errorLogEnabled } from '../../phase2Flags';
+import { packageBuilderEnabled, settingsSplitEnabled, errorLogEnabled, consentRecordEnabled } from '../../phase2Flags';
 
 // settingsSplitV1: which side each settings section belongs to. Client Portal =
 // the client-CRM / client-facing settings; everything else is Agency. Hidden
@@ -59,6 +59,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
     { id: 'systemLogs', label: 'System Logs', icon: <FileSearch className="w-4 h-4" />, group: 'System' },
     { id: 'dataExportAndBackup', label: 'Data, Backup & Health', icon: <HeartPulse className="w-4 h-4" />, group: 'System' },
     { id: 'errorLog', label: 'Error Log', icon: <FileSearch className="w-4 h-4" />, group: 'System' },
+    { id: 'consentRecords', label: 'Consent Records', icon: <Shield className="w-4 h-4" />, group: 'System' },
   ];
   
   // Hidden: these need a backend or are unimplemented stubs (developer features
@@ -71,7 +72,9 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
     // Part K: Package Rates & Builder only show when the package_builder flag is on.
     ((item.id !== 'packageRates' && item.id !== 'packageBuilder') || packageBuilderEnabled()) &&
     // errorLogV1: Error Log only shows when the flag is on.
-    (item.id !== 'errorLog' || errorLogEnabled())
+    (item.id !== 'errorLog' || errorLogEnabled()) &&
+    // consentRecordV1: Consent Records only shows when the flag is on.
+    (item.id !== 'consentRecords' || consentRecordEnabled())
   );
 
   // settingsSplitV1: when ON, show a top switch and only one side's sections.

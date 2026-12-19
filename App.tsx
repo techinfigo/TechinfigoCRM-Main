@@ -152,7 +152,8 @@ import { UrlErrorBanner } from "./components/common/UrlErrorBanner";
 import NeedsAttentionPanel from "./components/NeedsAttentionPanel";
 import { wireGlobalErrorHandlers, setErrorContext } from "./services/errorLog";
 import ReportProblemButton from "./components/ReportProblemButton";
-import ConsentGate from "./components/ConsentGate";
+import ConsentGate, { CONSENT_PERMISSIONS } from "./components/ConsentGate";
+import { recordConsent } from "./services/consent";
 import { auth, isFirebaseConfigured } from "./firebase";
 import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSync";
 import { saveLeadToCloud, deleteLeadFromCloud, subscribeToLeads } from "./leadSync";
@@ -3339,7 +3340,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
 
       <ToastContainer toasts={toasts} removeToast={removeToast} />
       <ReportProblemButton />
-      <ConsentGate />
+      <ConsentGate onAllow={(version) => { void recordConsent({ action: 'consent given', version, permissions: CONSENT_PERMISSIONS, who: currentUser?.name || '', role: currentUser?.role || '', source: 'crm' }); }} />
 
       {/* Project Detail View Modal */}
       {selectedProject && (

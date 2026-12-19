@@ -23,6 +23,7 @@ import { NotificationsSettingsView } from '@/components/settings/sections/Notifi
 import { AutomationSettingsView } from '@/components/settings/sections/AutomationSettingsView';
 import { SystemLogsSettingsView } from '@/components/settings/sections/SystemLogsSettingsView';
 import { ErrorLogSettingsView } from '@/components/settings/sections/ErrorLogSettingsView';
+import { ConsentRecordsSettingsView } from '@/components/settings/sections/ConsentRecordsSettingsView';
 import { ApiWebhooksSettingsView } from '@/components/settings/sections/ApiWebhooksSettingsView';
 import { DataExportSettingsView } from '@/components/settings/sections/DataExportSettingsView';
 import { ClientCrmSettingsView } from '@/components/settings/sections/ClientCrmSettingsView';
@@ -131,6 +132,9 @@ export const SettingsView: React.FC<SettingsViewProps> = (props) => {
 
       case 'errorLog':
         return <ErrorLogSettingsView />;
+
+      case 'consentRecords':
+        return <ConsentRecordsSettingsView />;
       
       case 'formResponses':
         return <FormResponsesSettingsView />;
