@@ -85,3 +85,17 @@ export const setSettingsSplit = (on: boolean): void => setFlag(SETTINGS_SPLIT_KE
 const TEMPLATE_AWARE_FIELDS_KEY = 'templateAwareFieldsV1';
 export const templateAwareFieldsEnabled = (): boolean => flagOn(TEMPLATE_AWARE_FIELDS_KEY);
 export const setTemplateAwareFields = (on: boolean): void => setFlag(TEMPLATE_AWARE_FIELDS_KEY, on);
+
+// leadPowersV1: per-role lead powers (A1–A7), stage-based access (a role sees
+// only chosen stages), and undo/correct with a kept trail. One base feature for
+// every template/client; data saves in one place. OFF by default.
+const LEAD_POWERS_KEY = 'leadPowersV1';
+export const leadPowersEnabled = (): boolean => flagOn(LEAD_POWERS_KEY);
+export const setLeadPowers = (on: boolean): void => setFlag(LEAD_POWERS_KEY, on);
+
+// clientLeadsOutV1: keep client leads (clientId set) OUT of the agency "My Leads"
+// view at all times — they belong in the Clients workspace. One view-filter, no
+// data moved. OFF by default = today's behaviour.
+const CLIENT_LEADS_OUT_KEY = 'clientLeadsOutV1';
+export const clientLeadsOutEnabled = (): boolean => flagOn(CLIENT_LEADS_OUT_KEY);
+export const setClientLeadsOut = (on: boolean): void => setFlag(CLIENT_LEADS_OUT_KEY, on);

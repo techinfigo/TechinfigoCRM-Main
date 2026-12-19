@@ -152,7 +152,7 @@ import { UrlErrorBanner } from "./components/common/UrlErrorBanner";
 import { auth, isFirebaseConfigured } from "./firebase";
 import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSync";
 import { saveLeadToCloud, deleteLeadFromCloud, subscribeToLeads } from "./leadSync";
-import { leadMirrorEnabled, leadReadFromRecordsEnabled, workspacesEnabled } from "./phase2Flags";
+import { leadMirrorEnabled, leadReadFromRecordsEnabled, workspacesEnabled, clientLeadsOutEnabled } from "./phase2Flags";
 import { useWebsiteEnquiries, isAutoAddEnquiry, toLead as enquiryToLead } from "./components/leads/WebsiteEnquiriesPanel";
 import { answersToCredentials, listCredRequests, removeCredRequest } from "./services/credRequests";
 import { bestProposalFor, mergeAgreedServices, proposalToAgreedServices } from "./services/proposalToServices";
@@ -205,6 +205,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   // and filters leads by whether they belong to a client (clientId) or the
   // agency (no clientId). No data is moved — this is a view filter only.
   const wsOn = workspacesEnabled();
+  const clOut = clientLeadsOutEnabled();
   const [workspace, setWorkspace] = useState<'agency' | 'clients'>(() => {
     try { return localStorage.getItem('crm_ws_sel') === 'clients' ? 'clients' : 'agency'; } catch { return 'agency'; }
   });
@@ -223,10 +224,12 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   const visibleLeads = useMemo(() => {
     // Test leads (from the portal's "Send test lead") never show or count anywhere.
     const base = leads.filter((l) => !(l.name || '').startsWith('[TEST]'));
-    if (!wsOn) return base;
+    // clientLeadsOutV1: client leads belong in the Clients workspace, so keep
+    // them out of My Leads even when the workspaces split is off.
+    if (!wsOn) return clOut ? base.filter((l) => !l.clientId) : base;
     if (workspace === 'agency') return base.filter((l) => !l.clientId);
     return base.filter((l) => l.clientId && (selectedClientId === 'all' || l.clientId === selectedClientId));
-  }, [wsOn, workspace, selectedClientId, leads]);
+  }, [wsOn, clOut, workspace, selectedClientId, leads]);
   /**
    * Free Business Check-up enquiries go straight into Leads (no tap needed),
    * so none is missed. Waits a moment so saved leads have loaded first.
