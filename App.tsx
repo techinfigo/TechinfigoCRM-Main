@@ -149,6 +149,7 @@ import { useUndoRedo } from "./hooks/useUndoRedo";
 import { useReminders } from "./hooks/useReminders";
 import { useDiagnostics } from "./hooks/useDiagnostics";
 import { UrlErrorBanner } from "./components/common/UrlErrorBanner";
+import NeedsAttentionPanel from "./components/NeedsAttentionPanel";
 import { auth, isFirebaseConfigured } from "./firebase";
 import { subscribeToTasks, saveTaskToCloud, deleteTaskFromCloud } from "./taskSync";
 import { saveLeadToCloud, deleteLeadFromCloud, subscribeToLeads } from "./leadSync";
@@ -3325,6 +3326,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
               onDismiss={() => setUrlError(null)}
             />
           )}
+          {!isFullHeightView && <NeedsAttentionPanel />}
           {renderView()}
         </main>
       </div>
