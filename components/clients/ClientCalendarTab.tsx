@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus, Instagram, Facebook, Youtube, Linkedin, Globe } from 'lucide-react';
 import { BulkPlanModal } from './BulkPlanModal';
 import type { Client, ClientPlanItem, PlanKind, PlanStatus } from '../../types';
 import { planKinds } from '../../types';
@@ -15,6 +15,25 @@ import { dayKey, formatTagStyle, isContent, isLate, nextStatus, statusFlow, stat
 
 const PLATFORMS = ['Instagram', 'Facebook', 'YouTube', 'Google', 'LinkedIn', 'WhatsApp', 'Website'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// "Where" platform picker shown as brand icons instead of text.
+const GoogleIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+    <path d="M12 10.2v3.9h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.2c1.9-1.7 3-4.3 3-7.4 0-.7-.1-1.4-.2-2.1H12z" />
+    <path d="M12 21c2.7 0 5-.9 6.7-2.4l-3.2-2.6c-.9.6-2 1-3.5 1-2.7 0-5-1.8-5.8-4.3H2.9v2.7A9 9 0 0 0 12 21z" />
+    <path d="M6.2 12.7a5.4 5.4 0 0 1 0-3.4V6.6H2.9a9 9 0 0 0 0 8.1l3.3-1.9z" />
+    <path d="M12 6.6c1.5 0 2.8.5 3.9 1.5l2.9-2.9A9 9 0 0 0 12 3 9 9 0 0 0 2.9 6.6l3.3 2.6C7 8.1 9.3 6.6 12 6.6z" />
+  </svg>
+);
+const PLATFORM_META: Record<string, { Icon: React.FC<{ className?: string }>; color: string }> = {
+  Instagram: { Icon: (p) => <Instagram {...p} />, color: '#E1306C' },
+  Facebook: { Icon: (p) => <Facebook {...p} />, color: '#1877F2' },
+  YouTube: { Icon: (p) => <Youtube {...p} />, color: '#FF0000' },
+  Google: { Icon: GoogleIcon, color: '#4285F4' },
+  LinkedIn: { Icon: (p) => <Linkedin {...p} />, color: '#0A66C2' },
+  WhatsApp: { Icon: (p) => <MessageCircle {...p} />, color: '#25D366' },
+  Website: { Icon: (p) => <Globe {...p} />, color: '#64748b' },
+};
 
 type Draft = {
   id?: string;
@@ -366,18 +385,27 @@ export const ClientCalendarTab: React.FC<{
               <div>
                 <p className="text-xs font-semibold text-text-muted mb-1.5">Where</p>
                 <div className="flex flex-wrap gap-2">
-                  {PLATFORMS.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() =>
-                        setDraft({ ...draft, platforms: draft.platforms.includes(p) ? draft.platforms.filter((x) => x !== p) : [...draft.platforms, p] })
-                      }
-                      className={chip(draft.platforms.includes(p))}
-                    >
-                      {p}
-                    </button>
-                  ))}
+                  {PLATFORMS.map((p) => {
+                    const on = draft.platforms.includes(p);
+                    const meta = PLATFORM_META[p];
+                    const Ic = meta.Icon;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        title={p}
+                        aria-label={p}
+                        aria-pressed={on}
+                        onClick={() =>
+                          setDraft({ ...draft, platforms: on ? draft.platforms.filter((x) => x !== p) : [...draft.platforms, p] })
+                        }
+                        className={`w-10 h-10 grid place-items-center rounded-full border transition ${on ? 'text-white border-transparent shadow-sm' : 'text-text-muted border-border-base dark:border-slate-600 bg-cardbg dark:bg-slate-800 hover:border-slate-400'}`}
+                        style={on ? { backgroundColor: meta.color } : undefined}
+                      >
+                        <Ic className="w-5 h-5" />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
