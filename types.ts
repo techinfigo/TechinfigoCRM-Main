@@ -233,6 +233,11 @@ export interface ClientPlanItem {
     /** Client asked for a change in the portal and it is not done yet. */
     changeRequested?: boolean;
     notes?: string;
+    /** Content fields shown in the client's portal content card. */
+    hook?: string;
+    script?: string;
+    caption?: string;
+    cta?: string;
     createdAt: string;
     updatedAt: string;
 }
