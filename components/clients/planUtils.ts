@@ -19,12 +19,12 @@ export const nextStatus = (item: ClientPlanItem): PlanStatus | null => {
 
 export const statusStyle = (s: PlanStatus): string =>
   s === 'Done'
-    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/30 dark:text-emerald-100'
     : s === 'Approved'
-      ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300'
+      ? 'bg-sky-100 text-sky-800 dark:bg-sky-500/30 dark:text-sky-100'
       : s === 'Making'
-        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-        : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+        ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/30 dark:text-amber-100'
+        : 'bg-slate-200 text-slate-700 dark:bg-slate-500/40 dark:text-slate-100';
 
 export const kindEmoji: Record<PlanKind, string> = {
   Post: '🖼️',
