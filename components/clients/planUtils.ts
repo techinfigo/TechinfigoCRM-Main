@@ -19,12 +19,29 @@ export const nextStatus = (item: ClientPlanItem): PlanStatus | null => {
 
 export const statusStyle = (s: PlanStatus): string =>
   s === 'Done'
-    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/30 dark:text-emerald-100'
+    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-700 dark:text-emerald-50'
     : s === 'Approved'
-      ? 'bg-sky-100 text-sky-800 dark:bg-sky-500/30 dark:text-sky-100'
+      ? 'bg-sky-100 text-sky-800 dark:bg-sky-700 dark:text-sky-50'
       : s === 'Making'
-        ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/30 dark:text-amber-100'
-        : 'bg-slate-200 text-slate-700 dark:bg-slate-500/40 dark:text-slate-100';
+        ? 'bg-amber-100 text-amber-800 dark:bg-amber-600 dark:text-amber-50'
+        : 'bg-slate-200 text-slate-700 dark:bg-slate-600 dark:text-slate-100';
+
+// Vivid colour per content format, so every item shows a clear colour at a
+// glance (even before its status changes). Used on the small format tag.
+export const formatTagStyle = (k: PlanKind): string =>
+  k === 'Reel'
+    ? 'bg-violet-500 text-white'
+    : k === 'Post'
+      ? 'bg-emerald-500 text-white'
+      : k === 'Story'
+        ? 'bg-amber-500 text-white'
+        : k === 'Ad'
+          ? 'bg-pink-500 text-white'
+          : k === 'Shoot'
+            ? 'bg-sky-500 text-white'
+            : k === 'Meeting'
+              ? 'bg-teal-500 text-white'
+              : 'bg-slate-500 text-white';
 
 export const kindEmoji: Record<PlanKind, string> = {
   Post: '🖼️',
