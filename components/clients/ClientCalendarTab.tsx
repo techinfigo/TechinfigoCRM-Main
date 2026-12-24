@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus, Eye, Pencil, ClipboardPaste } from 'lucide-react';
-import { BulkPlanModal, parseDay, parseTime, parseKind, parsePlatforms } from './BulkPlanModal';
+import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus, Eye, Pencil } from 'lucide-react';
+import { BulkPlanModal } from './BulkPlanModal';
 import type { Client, ClientPlanItem, PlanKind, PlanStatus } from '../../types';
 import { planKinds } from '../../types';
 import { Modal } from '../common/Modal';
@@ -32,72 +32,6 @@ const PLATFORM_ICON: Record<string, React.FC<{ className?: string }>> = {
   WhatsApp: (p) => <Svg {...p} d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413" />,
   Website: (p) => <Svg {...p} d={["M12 2a10 10 0 100 20 10 10 0 000-20zm0 2c.9 0 2.3 1.5 3 4H9c.7-2.5 2.1-4 3-4zM5.1 8H8c-.1.9-.2 1.9-.2 3s.1 2.1.2 3H5.1A8 8 0 014 12c0-1.4.4-2.8 1.1-4zm0 8H8c.7 2.5 2.1 4 4 4-.9 0-2.3-1.5-3-4H5.1zm13.8 0H16c-.7 2.5-2.1 4-3 4 .9 0 2.3-1.5 3-4h2.9A8 8 0 0120 12c0 1.4-.4 2.8-1.1 4zM16 14c.1-.9.2-1.9.2-3s-.1-2.1-.2-3h2.9c.7 1.2 1.1 2.6 1.1 4s-.4 2.8-1.1 4H16zm-2 0H10c-.1-.9-.2-1.9-.2-3s.1-2.1.2-3h4c.1.9.2 1.9.2 3s-.1 2.1-.2 3zm2-10c1.3.5 2.5 1.4 3.3 2.5-.6.3-1.3.5-2 .7-.3-1.3-.8-2.4-1.3-3.2zM8 4.5C7.5 5.3 7 6.4 6.7 7.7c-.7-.2-1.4-.4-2-.7C5.5 5.9 6.7 5 8 4.5zM4.7 16.3c.6-.3 1.3-.5 2-.7.3 1.3.8 2.4 1.3 3.2-1.3-.5-2.5-1.4-3.3-2.5zm11.3 2.5c.5-.8 1-1.9 1.3-3.2.7.2 1.4.4 2 .7-.8 1.1-2 2-3.3 2.5z"]} />,
 };
-
-/**
- * Parse one post written in the fixed Techinfigo content format, so a post
- * generated in chat can be pasted straight in and fill every field.
- * Labels (any case): Type/Format, Title/Topic, Date, Time, Where/Platforms,
- * Hook, Script, Caption, CTA (Call to action), Notes. Script, Caption and
- * Notes may span several lines, up to the next label.
- */
-// The fixed Techinfigo content format — kept in the app so it is never lost.
-const CONTENT_TEMPLATE = [
-  'Type: Reel',
-  'Title: ',
-  'Date: ',
-  'Time: ',
-  'Where: Instagram, Facebook',
-  'Hook: ',
-  'Script:',
-  '',
-  'Caption: ',
-  'CTA: WhatsApp 95573 38487',
-].join('\n');
-
-const CONTENT_LABELS: Record<string, keyof ContentPatch> = {
-  type: 'kind', format: 'kind',
-  title: 'title', topic: 'title',
-  date: 'date',
-  time: 'time',
-  where: 'platforms', platform: 'platforms', platforms: 'platforms',
-  hook: 'hook',
-  script: 'script',
-  caption: 'caption', captions: 'caption',
-  cta: 'cta', 'call to action': 'cta', 'call-to-action': 'cta',
-  notes: 'notes', note: 'notes',
-};
-const MULTILINE_FIELDS = new Set(['script', 'caption', 'notes']);
-type ContentPatch = { kind?: PlanKind; title?: string; date?: string; time?: string; platforms?: string[]; hook?: string; script?: string; caption?: string; cta?: string; notes?: string };
-
-export function parseContentBlock(text: string, ref: Date): { patch: ContentPatch; filled: string[] } {
-  const buf: Partial<Record<keyof ContentPatch, string[]>> = {};
-  let cur: keyof ContentPatch | null = null;
-  for (const line of text.split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Za-z][A-Za-z \-]*?)\s*:\s*(.*)$/);
-    const key = m ? CONTENT_LABELS[m[1].trim().toLowerCase()] : undefined;
-    if (m && key) {
-      cur = key;
-      if (!buf[key]) buf[key] = [];
-      if (m[2].trim()) buf[key]!.push(m[2]);
-    } else if (cur && MULTILINE_FIELDS.has(cur)) {
-      buf[cur]!.push(line);
-    } else if (cur && buf[cur] && buf[cur]!.length === 0) {
-      buf[cur]!.push(line); // single-line field whose value sits on the next line
-    }
-  }
-  const patch: ContentPatch = {};
-  const filled: string[] = [];
-  for (const k of Object.keys(buf) as (keyof ContentPatch)[]) {
-    const v = buf[k]!.join('\n').trim();
-    if (!v) continue;
-    if (k === 'kind') { const kk = parseKind(v); if (kk) { patch.kind = kk; filled.push('Type'); } }
-    else if (k === 'date') { const d = parseDay(v, ref); if (d) { patch.date = d; filled.push('Date'); } }
-    else if (k === 'time') { const t = parseTime(v); if (t) { patch.time = t; filled.push('Time'); } }
-    else if (k === 'platforms') { const p = parsePlatforms(v); if (p && p.length) { patch.platforms = p; filled.push('Where'); } }
-    else { (patch as Record<string, string>)[k] = v; filled.push(k.charAt(0).toUpperCase() + k.slice(1)); }
-  }
-  return { patch, filled };
-}
 
 type Draft = {
   id?: string;
@@ -136,9 +70,6 @@ export const ClientCalendarTab: React.FC<{
   const [bulkOpen, setBulkOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scriptView, setScriptView] = useState(false);
-  const [pasteOpen, setPasteOpen] = useState(false);
-  const [pasteText, setPasteText] = useState('');
-  const [pasteMsg, setPasteMsg] = useState<string | null>(null);
   const todayKey = dayKey(new Date());
 
   const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
@@ -182,16 +113,13 @@ export const ClientCalendarTab: React.FC<{
 
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
 
-  const resetPaste = () => { setPasteOpen(false); setPasteText(''); setPasteMsg(null); };
   const openNew = (date?: string) => {
     setError(null);
     setScriptView(false);
-    resetPaste();
     setDraft(blank(date || (todayKey.startsWith(monthPrefix) ? todayKey : `${monthPrefix}-01`)));
   };
   const openEdit = (i: ClientPlanItem) => {
     setError(null);
-    resetPaste();
     setScriptView(i.script?.trim() ? true : false);
     setDraft({ id: i.id, date: i.date, time: i.time || '', kind: i.kind, title: i.title, platforms: i.platforms || [], status: i.status, notes: i.notes || '', previewUrl: i.previewUrl || '', hook: i.hook || '', script: i.script || '', caption: i.caption || '', cta: i.cta || '', clientComment: i.clientComment, changeRequested: i.changeRequested });
   };
@@ -423,64 +351,6 @@ export const ClientCalendarTab: React.FC<{
             </div>
           }
         >
-          <div className="mb-4 rounded-xl border border-dashed border-secondary-accent/50 bg-secondary-accent/5 p-3">
-            {!pasteOpen ? (
-              <button
-                type="button"
-                onClick={() => { setPasteOpen(true); setPasteMsg(null); }}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary-accent"
-              >
-                <ClipboardPaste className="w-4 h-4" /> Paste content from Claude
-              </button>
-            ) : (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wide text-text-muted">Paste content (fixed format)</p>
-                  <button type="button" onClick={resetPaste} className="text-xs text-text-muted hover:text-rose-600">Close</button>
-                </div>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  One label per line: <b className="text-text-base dark:text-slate-200">Type · Title · Date · Time · Where · Hook · Script · Caption · CTA · Notes</b>. Script, Caption and Notes can run on several lines. Empty lines are skipped.
-                </p>
-                <textarea
-                  rows={8}
-                  value={pasteText}
-                  onChange={(e) => setPasteText(e.target.value)}
-                  placeholder={CONTENT_TEMPLATE}
-                  className={`${input} h-auto py-2 font-mono text-xs`}
-                />
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const { patch, filled } = parseContentBlock(pasteText, new Date());
-                      if (!filled.length) { setPasteMsg('Nothing recognised — check the labels (Type:, Title:, Script:…).'); return; }
-                      setDraft((d) => (d ? { ...d, ...patch } : d));
-                      if (patch.script?.trim()) setScriptView(true);
-                      setPasteMsg(`Filled: ${filled.join(', ')}. Check and Save.`);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold"
-                  >
-                    Fill fields
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setPasteText(CONTENT_TEMPLATE); setPasteMsg('Blank format loaded — fill it in, then Fill fields.'); }}
-                    className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold"
-                  >
-                    Load blank format
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { navigator.clipboard?.writeText(CONTENT_TEMPLATE); setPasteMsg('Format copied — paste it in Claude to generate a post.'); }}
-                    className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold"
-                  >
-                    Copy format
-                  </button>
-                  {pasteMsg && <span className="text-xs text-text-muted">{pasteMsg}</span>}
-                </div>
-              </div>
-            )}
-          </div>
           <form onSubmit={save} className={isContent(draft.kind) ? 'grid md:grid-cols-2 gap-x-6 gap-y-4 items-start' : 'space-y-4'}>
             {/* Left column: the basics */}
             <div className="space-y-4">

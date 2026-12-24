@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, AlertTriangle, ClipboardPaste, Table2, Repeat, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, ClipboardPaste, Table2, Repeat, Plus, Trash2, Sparkles } from 'lucide-react';
 import type { Client, ClientPlanItem, PlanKind } from '../../types';
 import { planKinds } from '../../types';
 import { Modal } from '../common/Modal';
@@ -23,7 +23,27 @@ const SAMPLE = `25 Oct | Reel | Diwali offer reel | Instagram, Facebook | 6 pm
 28 Oct | Shoot | Classroom photo shoot | | 11 am
 30 Oct | Meeting | Monthly review call | | 4 pm`;
 
-type Row = { date: string; kind: PlanKind | ''; title: string; platforms: string[]; time: string; problems: string[]; duplicate?: boolean; /** what is typed in the table's platforms box */ pText?: string };
+const CLAUDE_SAMPLE = `Type: Reel
+Title: Christmas offer reel
+Date: 25 Dec 2026
+Time: 7 PM
+Where: Instagram, Facebook
+Hook: Is Christmas, ek gift jo saal bhar yaad rahega
+Script:
+Scene 1: Patient muskura ke bahar aata hai
+Scene 2: Doctor offer batate hain
+Caption: Merry Christmas! Aaj hi book karein. #Agra #EyeCare
+CTA: WhatsApp 95573 38487
+---
+Type: Post
+Title: Winter eye-care tip
+Date: 27 Dec 2026
+Where: Instagram
+Hook: Thand mein aankhein kyun dukhti hain?
+Caption: 3 easy tips. #EyeCare #Agra
+CTA: Call now`;
+
+type Row = { date: string; kind: PlanKind | ''; title: string; platforms: string[]; time: string; problems: string[]; duplicate?: boolean; /** what is typed in the table's platforms box */ pText?: string; /** full content, when a row came from the Claude paste tab */ content?: ContentPatch };
 
 /* ------------------------------------------------------------- parsing */
 
@@ -106,6 +126,84 @@ export function parsePlatforms(raw: string): string[] | null {
   return out.every(Boolean) ? [...new Set(out)] : null;
 }
 
+/* ------------------------------------------- fixed Techinfigo content format */
+
+export type ContentPatch = { kind?: PlanKind; title?: string; date?: string; time?: string; platforms?: string[]; hook?: string; script?: string; caption?: string; cta?: string; notes?: string };
+
+// The fixed content format — kept in the app so it is never lost.
+export const CONTENT_TEMPLATE = [
+  'Type: Reel',
+  'Title: ',
+  'Date: ',
+  'Time: ',
+  'Where: Instagram, Facebook',
+  'Hook: ',
+  'Script:',
+  '',
+  'Caption: ',
+  'CTA: WhatsApp 95573 38487',
+].join('\n');
+
+const CONTENT_LABELS: Record<string, keyof ContentPatch> = {
+  type: 'kind', format: 'kind',
+  title: 'title', topic: 'title',
+  date: 'date',
+  time: 'time',
+  where: 'platforms', platform: 'platforms', platforms: 'platforms',
+  hook: 'hook',
+  script: 'script',
+  caption: 'caption', captions: 'caption',
+  cta: 'cta', 'call to action': 'cta', 'call-to-action': 'cta',
+  notes: 'notes', note: 'notes',
+};
+const MULTILINE_FIELDS = new Set(['script', 'caption', 'notes']);
+
+/**
+ * Parse one post written in the fixed Techinfigo content format, so a post
+ * generated in chat can be pasted straight in and fill every field. Script,
+ * Caption and Notes may span several lines, up to the next label.
+ */
+export function parseContentBlock(text: string, ref: Date): { patch: ContentPatch; filled: string[] } {
+  const buf: Partial<Record<keyof ContentPatch, string[]>> = {};
+  let cur: keyof ContentPatch | null = null;
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z][A-Za-z \-]*?)\s*:\s*(.*)$/);
+    const key = m ? CONTENT_LABELS[m[1].trim().toLowerCase()] : undefined;
+    if (m && key) {
+      cur = key;
+      if (!buf[key]) buf[key] = [];
+      if (m[2].trim()) buf[key]!.push(m[2]);
+    } else if (cur && MULTILINE_FIELDS.has(cur)) {
+      buf[cur]!.push(line);
+    } else if (cur && buf[cur] && buf[cur]!.length === 0) {
+      buf[cur]!.push(line);
+    }
+  }
+  const patch: ContentPatch = {};
+  const filled: string[] = [];
+  for (const k of Object.keys(buf) as (keyof ContentPatch)[]) {
+    const v = buf[k]!.join('\n').trim();
+    if (!v) continue;
+    if (k === 'kind') { const kk = parseKind(v); if (kk) { patch.kind = kk; filled.push('Type'); } }
+    else if (k === 'date') { const d = parseDay(v, ref); if (d) { patch.date = d; filled.push('Date'); } }
+    else if (k === 'time') { const t = parseTime(v); if (t) { patch.time = t; filled.push('Time'); } }
+    else if (k === 'platforms') { const p = parsePlatforms(v); if (p && p.length) { patch.platforms = p; filled.push('Where'); } }
+    else { (patch as Record<string, string>)[k] = v; filled.push(k.charAt(0).toUpperCase() + k.slice(1)); }
+  }
+  return { patch, filled };
+}
+
+/** Split a paste of several posts into blocks: on a "---" line, or before each "Type:". */
+export function splitContentBlocks(text: string): string[] {
+  const byRule = text.split(/\n\s*-{3,}\s*\n/);
+  const blocks: string[] = [];
+  for (const chunk of byRule) {
+    const parts = chunk.split(/\n(?=\s*(?:type|format)\s*:)/i);
+    for (const p of parts) if (p.trim()) blocks.push(p.trim());
+  }
+  return blocks;
+}
+
 export function parseLine(line: string, ref: Date): Row {
   const cells = (line.includes('|') ? line.split('|') : line.includes('\t') ? line.split('\t') : line.split(/\s{2,}|;/)).map((c) => c.trim());
   const [dRaw = '', kRaw = '', tRaw = '', ...rest] = cells;
@@ -134,7 +232,7 @@ export function parseLine(line: string, ref: Date): Row {
 
 /* ---------------------------------------------------------------- modal */
 
-type Tab = 'paste' | 'table' | 'repeat';
+type Tab = 'paste' | 'claude' | 'table' | 'repeat';
 
 export const BulkPlanModal: React.FC<{
   isOpen: boolean;
@@ -150,6 +248,7 @@ export const BulkPlanModal: React.FC<{
   const [tab, setTab] = useState<Tab>('paste');
   const [clientId, setClientId] = useState(client?.id || '');
   const [text, setText] = useState('');
+  const [claudeText, setClaudeText] = useState('');
   const [rows, setRows] = useState<Row[]>(() => Array.from({ length: 5 }, () => emptyRow()));
   // repeat pattern
   const [rKind, setRKind] = useState<PlanKind>('Post');
@@ -166,12 +265,21 @@ export const BulkPlanModal: React.FC<{
     const list =
       tab === 'paste'
         ? text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => parseLine(l, ref))
+        : tab === 'claude'
+        ? splitContentBlocks(claudeText).map((block) => {
+            const { patch } = parseContentBlock(block, ref);
+            const problems: string[] = [];
+            if (!patch.date) problems.push('Date missing / not understood');
+            if (!patch.kind) problems.push('Type missing (Post, Reel, Story, Ad, Shoot, Meeting)');
+            if (!patch.title) problems.push('Title missing');
+            return { date: patch.date || '', kind: patch.kind || '', title: patch.title || '', platforms: patch.platforms || [], time: patch.time || '', problems, content: patch } as Row;
+          })
         : rows.filter((r) => r.title.trim() || r.date).map((r) => checkRow(r));
     return list.map((r) => ({
       ...r,
       duplicate: !!who && r.problems.length === 0 && existing.some((e) => e.clientId === who.id && e.date === r.date && e.kind === r.kind && e.title.trim().toLowerCase() === r.title.trim().toLowerCase()),
     }));
-  }, [tab, text, rows, ref, existing, who]);
+  }, [tab, text, claudeText, rows, ref, existing, who]);
 
   const good = candidates.filter((r) => r.problems.length === 0 && !r.duplicate);
   const bad = candidates.filter((r) => r.problems.length > 0);
@@ -189,6 +297,15 @@ export const BulkPlanModal: React.FC<{
         title: r.title.trim(),
         platforms: isContent(r.kind as PlanKind) ? (r.platforms.length ? r.platforms : ['Instagram']) : [],
         status: 'Idea',
+        ...(r.content && isContent(r.kind as PlanKind)
+          ? {
+              ...(r.content.hook?.trim() ? { hook: r.content.hook.trim() } : {}),
+              ...(r.content.script?.trim() ? { script: r.content.script.trim() } : {}),
+              ...(r.content.caption?.trim() ? { caption: r.content.caption.trim() } : {}),
+              ...(r.content.cta?.trim() ? { cta: r.content.cta.trim() } : {}),
+            }
+          : {}),
+        ...(r.content?.notes?.trim() ? { notes: r.content.notes.trim() } : {}),
         createdAt: now,
         updatedAt: now,
       })),
@@ -275,6 +392,7 @@ export const BulkPlanModal: React.FC<{
 
         <div className="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
           {tabBtn('paste', <ClipboardPaste className="w-4 h-4" />, 'Paste list')}
+          {tabBtn('claude', <Sparkles className="w-4 h-4" />, 'From Claude')}
           {tabBtn('table', <Table2 className="w-4 h-4" />, 'Fill table')}
           {tabBtn('repeat', <Repeat className="w-4 h-4" />, 'Repeat')}
         </div>
@@ -301,6 +419,35 @@ export const BulkPlanModal: React.FC<{
                 </button>
               )}
               <span className="text-text-muted self-center">Dates: 25 Oct · 25/10 · 2026-10-25 · Time: 6 pm · 18:00 · Platforms: Insta, FB, YT, Google…</span>
+            </div>
+          </div>
+        )}
+
+        {tab === 'claude' && (
+          <div className="space-y-2">
+            <p className="text-sm text-text-muted">
+              Paste one or more full posts in the <b className="text-text-base dark:text-slate-200">fixed Techinfigo format</b>. Content comes too (Hook, Script, Caption, CTA) and shows to the client. Separate posts with a line of <code className="font-mono">---</code>, or just start each with <code className="font-mono">Type:</code>.
+            </p>
+            <textarea
+              value={claudeText}
+              onChange={(e) => setClaudeText(e.target.value)}
+              rows={10}
+              placeholder={CLAUDE_SAMPLE}
+              className="w-full px-3 py-2 rounded-lg border border-border-base dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-mono text-text-base dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-secondary-accent/50"
+            />
+            <div className="flex flex-wrap gap-2 text-xs">
+              <button type="button" onClick={() => setClaudeText(CLAUDE_SAMPLE)} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold">
+                Fill an example
+              </button>
+              <button type="button" onClick={() => navigator.clipboard?.writeText(CONTENT_TEMPLATE)} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold">
+                Copy blank format
+              </button>
+              {claudeText && (
+                <button type="button" onClick={() => setClaudeText('')} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold">
+                  Clear
+                </button>
+              )}
+              <span className="text-text-muted self-center">Labels: Type · Title · Date · Time · Where · Hook · Script · Caption · CTA · Notes</span>
             </div>
           </div>
         )}
