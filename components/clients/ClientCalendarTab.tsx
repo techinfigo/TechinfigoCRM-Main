@@ -26,11 +26,15 @@ type Draft = {
   status: PlanStatus;
   notes: string;
   previewUrl: string;
+  hook: string;
+  script: string;
+  caption: string;
+  cta: string;
   clientComment?: string;
   changeRequested?: boolean;
 };
 
-const blank = (date: string): Draft => ({ date, time: '', kind: 'Post', title: '', platforms: ['Instagram'], status: 'Idea', notes: '', previewUrl: '' });
+const blank = (date: string): Draft => ({ date, time: '', kind: 'Post', title: '', platforms: ['Instagram'], status: 'Idea', notes: '', previewUrl: '', hook: '', script: '', caption: '', cta: '' });
 
 const niceDay = (key: string) =>
   new Date(`${key}T00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -97,7 +101,7 @@ export const ClientCalendarTab: React.FC<{
   };
   const openEdit = (i: ClientPlanItem) => {
     setError(null);
-    setDraft({ id: i.id, date: i.date, time: i.time || '', kind: i.kind, title: i.title, platforms: i.platforms || [], status: i.status, notes: i.notes || '', previewUrl: i.previewUrl || '', clientComment: i.clientComment, changeRequested: i.changeRequested });
+    setDraft({ id: i.id, date: i.date, time: i.time || '', kind: i.kind, title: i.title, platforms: i.platforms || [], status: i.status, notes: i.notes || '', previewUrl: i.previewUrl || '', hook: i.hook || '', script: i.script || '', caption: i.caption || '', cta: i.cta || '', clientComment: i.clientComment, changeRequested: i.changeRequested });
   };
 
   const save = (e?: React.FormEvent) => {
@@ -118,6 +122,10 @@ export const ClientCalendarTab: React.FC<{
       platforms: isContent(draft.kind) ? draft.platforms : [],
       status: flow.includes(draft.status) ? draft.status : 'Idea',
       notes: draft.notes.trim() || undefined,
+      ...(draft.hook.trim() ? { hook: draft.hook.trim() } : {}),
+      ...(draft.script.trim() ? { script: draft.script.trim() } : {}),
+      ...(draft.caption.trim() ? { caption: draft.caption.trim() } : {}),
+      ...(draft.cta.trim() ? { cta: draft.cta.trim() } : {}),
       ...(isContent(draft.kind) && draft.previewUrl.trim() ? { previewUrl: /^https?:\/\//i.test(draft.previewUrl.trim()) ? draft.previewUrl.trim() : `https://${draft.previewUrl.trim()}` } : {}),
       // A new design link means the asked-for change has been made.
       ...(draft.changeRequested && (draft.previewUrl.trim() || '') === (existing?.previewUrl || '') ? { changeRequested: true } : {}),
@@ -383,14 +391,35 @@ export const ClientCalendarTab: React.FC<{
                 ))}
               </div>
             </div>
+            {isContent(draft.kind) && (
+              <div className="space-y-3 rounded-xl border border-border-base dark:border-slate-700 p-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-text-muted">Content</p>
+                <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                  Hook (first line)
+                  <input className={input} value={draft.hook} onChange={(e) => setDraft({ ...draft, hook: e.target.value })} placeholder="Scroll-stopping first line…" />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                  Script
+                  <textarea rows={5} className={`${input} h-auto py-2`} value={draft.script} onChange={(e) => setDraft({ ...draft, script: e.target.value })} placeholder="Full script / what to say, line by line…" />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                  Caption
+                  <textarea rows={3} className={`${input} h-auto py-2`} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} placeholder="Caption + hashtags…" />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                  Call to action
+                  <input className={input} value={draft.cta} onChange={(e) => setDraft({ ...draft, cta: e.target.value })} placeholder="e.g. Call now · WhatsApp · Visit us" />
+                </label>
+              </div>
+            )}
             <label className="block space-y-1 text-xs font-semibold text-text-muted">
-              {isContent(draft.kind) ? 'Caption / idea notes' : 'Notes'}
+              {isContent(draft.kind) ? 'Internal notes (optional)' : 'Notes'}
               <textarea
-                rows={3}
+                rows={2}
                 className={`${input} h-auto py-2`}
                 value={draft.notes}
                 onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                placeholder={isContent(draft.kind) ? 'Hook, caption, hashtags, reference link…' : 'Place, who is coming, what to bring…'}
+                placeholder={isContent(draft.kind) ? 'Private notes for your team…' : 'Place, who is coming, what to bring…'}
               />
             </label>
             {isContent(draft.kind) && (
