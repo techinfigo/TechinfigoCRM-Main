@@ -4,7 +4,7 @@ import { BulkPlanModal } from './BulkPlanModal';
 import type { Client, ClientPlanItem, PlanKind, PlanStatus } from '../../types';
 import { planKinds } from '../../types';
 import { Modal } from '../common/Modal';
-import { dayKey, isContent, isLate, kindEmoji, nextStatus, statusFlow, statusLabel, statusStyle, time12 } from './planUtils';
+import { dayKey, isContent, isLate, nextStatus, statusFlow, statusLabel, statusStyle, time12 } from './planUtils';
 
 /**
  * One client's planning calendar: posts, reels, stories, ads, shoots and
@@ -231,7 +231,7 @@ export const ClientCalendarTab: React.FC<{
                     isLate(i, todayKey) ? 'ring-1 ring-rose-500' : ''
                   }`}
                 >
-                  {i.changeRequested ? '✏️ ' : ''}{kindEmoji[i.kind]} {i.title}
+                  <span className="mr-1 px-1 py-px rounded bg-black/10 dark:bg-white/15 text-[8.5px] font-extrabold uppercase tracking-wide">{i.kind}</span>{i.changeRequested ? <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 mr-1 align-middle" title="Change requested" /> : null}{i.title}
                 </button>
               ))}
               {list.length > 3 && <span className="text-[11px] text-text-muted text-center">+{list.length - 3} more</span>}
@@ -263,14 +263,12 @@ export const ClientCalendarTab: React.FC<{
                   }`}
                 >
                   <button type="button" onClick={() => openEdit(i)} className="min-w-0 flex-1 text-left">
-                    <p className="font-semibold text-sm text-text-heading dark:text-white truncate">
-                      {kindEmoji[i.kind]} {i.title}
+                    <p className="font-semibold text-sm text-text-heading dark:text-white truncate flex items-center gap-1.5">
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300">{i.kind}</span>
+                      <span className="truncate">{i.title}</span>
                     </p>
                     <p className="text-xs text-text-muted truncate">
-                      {i.kind}
-                      {i.time ? ` · ${time12(i.time)}` : ''}
-                      {i.platforms?.length && isContent(i.kind) ? ` · ${i.platforms.join(', ')}` : ''}
-                      {isLate(i, todayKey) ? ' · late' : ''}
+                      {[i.time ? time12(i.time) : null, i.platforms?.length && isContent(i.kind) ? i.platforms.join(', ') : null, isLate(i, todayKey) ? 'late' : null].filter(Boolean).join(' · ') || i.kind}
                     </p>
                     {i.changeRequested && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 truncate">✏️ Client: “{i.clientComment}”</p>}
                   </button>
@@ -331,7 +329,7 @@ export const ClientCalendarTab: React.FC<{
               <div className="flex flex-wrap gap-2">
                 {planKinds.map((k) => (
                   <button key={k} type="button" onClick={() => setDraft({ ...draft, kind: k, status: statusFlow(k).includes(draft.status) ? draft.status : 'Idea' })} className={chip(draft.kind === k)}>
-                    {kindEmoji[k]} {k}
+                    {k}
                   </button>
                 ))}
               </div>
