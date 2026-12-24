@@ -40,6 +40,20 @@ const PLATFORM_ICON: Record<string, React.FC<{ className?: string }>> = {
  * Hook, Script, Caption, CTA (Call to action), Notes. Script, Caption and
  * Notes may span several lines, up to the next label.
  */
+// The fixed Techinfigo content format — kept in the app so it is never lost.
+const CONTENT_TEMPLATE = [
+  'Type: Reel',
+  'Title: ',
+  'Date: ',
+  'Time: ',
+  'Where: Instagram, Facebook',
+  'Hook: ',
+  'Script:',
+  '',
+  'Caption: ',
+  'CTA: WhatsApp 95573 38487',
+].join('\n');
+
 const CONTENT_LABELS: Record<string, keyof ContentPatch> = {
   type: 'kind', format: 'kind',
   title: 'title', topic: 'title',
@@ -424,11 +438,14 @@ export const ClientCalendarTab: React.FC<{
                   <p className="text-xs font-bold uppercase tracking-wide text-text-muted">Paste content (fixed format)</p>
                   <button type="button" onClick={resetPaste} className="text-xs text-text-muted hover:text-rose-600">Close</button>
                 </div>
+                <p className="text-xs text-text-muted leading-relaxed">
+                  One label per line: <b className="text-text-base dark:text-slate-200">Type · Title · Date · Time · Where · Hook · Script · Caption · CTA · Notes</b>. Script, Caption and Notes can run on several lines. Empty lines are skipped.
+                </p>
                 <textarea
-                  rows={6}
+                  rows={8}
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
-                  placeholder={'Type: Reel\nTitle: Merry Christmas offer\nDate: 25 Dec 2026\nTime: 7 PM\nWhere: Instagram, Facebook\nHook: ...\nScript:\n...\nCaption: ...\nCTA: WhatsApp 95573 38487'}
+                  placeholder={CONTENT_TEMPLATE}
                   className={`${input} h-auto py-2 font-mono text-xs`}
                 />
                 <div className="flex items-center gap-2 flex-wrap">
@@ -444,6 +461,20 @@ export const ClientCalendarTab: React.FC<{
                     className="px-3 py-1.5 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold"
                   >
                     Fill fields
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setPasteText(CONTENT_TEMPLATE); setPasteMsg('Blank format loaded — fill it in, then Fill fields.'); }}
+                    className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold"
+                  >
+                    Load blank format
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { navigator.clipboard?.writeText(CONTENT_TEMPLATE); setPasteMsg('Format copied — paste it in Claude to generate a post.'); }}
+                    className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold"
+                  >
+                    Copy format
                   </button>
                   {pasteMsg && <span className="text-xs text-text-muted">{pasteMsg}</span>}
                 </div>
