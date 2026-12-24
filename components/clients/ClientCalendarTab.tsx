@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus, Eye, Pencil } from 'lucide-react';
 import { BulkPlanModal } from './BulkPlanModal';
 import type { Client, ClientPlanItem, PlanKind, PlanStatus } from '../../types';
 import { planKinds } from '../../types';
@@ -69,6 +69,7 @@ export const ClientCalendarTab: React.FC<{
   const [draft, setDraft] = useState<Draft | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scriptView, setScriptView] = useState(false);
   const todayKey = dayKey(new Date());
 
   const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
@@ -114,10 +115,12 @@ export const ClientCalendarTab: React.FC<{
 
   const openNew = (date?: string) => {
     setError(null);
+    setScriptView(false);
     setDraft(blank(date || (todayKey.startsWith(monthPrefix) ? todayKey : `${monthPrefix}-01`)));
   };
   const openEdit = (i: ClientPlanItem) => {
     setError(null);
+    setScriptView(i.script?.trim() ? true : false);
     setDraft({ id: i.id, date: i.date, time: i.time || '', kind: i.kind, title: i.title, platforms: i.platforms || [], status: i.status, notes: i.notes || '', previewUrl: i.previewUrl || '', hook: i.hook || '', script: i.script || '', caption: i.caption || '', cta: i.cta || '', clientComment: i.clientComment, changeRequested: i.changeRequested });
   };
 
@@ -322,7 +325,7 @@ export const ClientCalendarTab: React.FC<{
           isOpen
           onClose={() => setDraft(null)}
           title={draft.id ? 'Edit plan' : `Plan for ${client.companyName || client.name}`}
-          size="lg"
+          size={isContent(draft.kind) ? '4xl' : 'lg'}
           footer={
             <div className="flex w-full items-center gap-2">
               {draft.id && (
@@ -348,123 +351,154 @@ export const ClientCalendarTab: React.FC<{
             </div>
           }
         >
-          <form onSubmit={save} className="space-y-4">
-            <div>
-              <p className="text-xs font-semibold text-text-muted mb-1.5">What is it?</p>
-              <div className="flex flex-wrap gap-2">
-                {planKinds.map((k) => (
-                  <button key={k} type="button" onClick={() => setDraft({ ...draft, kind: k, status: statusFlow(k).includes(draft.status) ? draft.status : 'Idea' })} className={chip(draft.kind === k)}>
-                    {k}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className="block space-y-1 text-xs font-semibold text-text-muted">
-              Title
-              <input
-                className={input}
-                autoFocus
-                value={draft.title}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                placeholder={isContent(draft.kind) ? 'e.g. Diwali offer reel' : draft.kind === 'Meeting' ? 'e.g. Monthly report call' : 'e.g. Shop photo shoot'}
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1 text-xs font-semibold text-text-muted">
-                Date
-                <input className={input} type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
-              </label>
-              <label className="space-y-1 text-xs font-semibold text-text-muted">
-                Time (optional)
-                <input className={input} type="time" value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} />
-              </label>
-            </div>
-            {isContent(draft.kind) && (
+          <form onSubmit={save} className={isContent(draft.kind) ? 'grid md:grid-cols-2 gap-x-6 gap-y-4 items-start' : 'space-y-4'}>
+            {/* Left column: the basics */}
+            <div className="space-y-4">
               <div>
-                <p className="text-xs font-semibold text-text-muted mb-1.5">Where</p>
+                <p className="text-xs font-semibold text-text-muted mb-1.5">What is it?</p>
                 <div className="flex flex-wrap gap-2">
-                  {PLATFORMS.map((p) => {
-                    const on = draft.platforms.includes(p);
-                    const Ic = PLATFORM_ICON[p];
-                    return (
-                      <button
-                        key={p}
-                        type="button"
-                        title={p}
-                        aria-label={p}
-                        aria-pressed={on}
-                        onClick={() =>
-                          setDraft({ ...draft, platforms: on ? draft.platforms.filter((x) => x !== p) : [...draft.platforms, p] })
-                        }
-                        className={`w-10 h-10 grid place-items-center rounded-full border transition ${on ? 'border-transparent shadow-sm ring-2 ring-[#fcb632]/30' : 'text-text-muted border-border-base dark:border-slate-600 bg-cardbg dark:bg-slate-800 hover:border-slate-400'}`}
-                        style={on ? { backgroundColor: '#fcb632', color: '#001d21' } : undefined}
-                      >
-                        <Ic className="w-5 h-5" />
-                      </button>
-                    );
-                  })}
+                  {planKinds.map((k) => (
+                    <button key={k} type="button" onClick={() => setDraft({ ...draft, kind: k, status: statusFlow(k).includes(draft.status) ? draft.status : 'Idea' })} className={chip(draft.kind === k)}>
+                      {k}
+                    </button>
+                  ))}
                 </div>
               </div>
-            )}
-            <div>
-              <p className="text-xs font-semibold text-text-muted mb-1.5">Status</p>
-              <div className="flex flex-wrap gap-2">
-                {statusFlow(draft.kind).map((s) => (
-                  <button key={s} type="button" onClick={() => setDraft({ ...draft, status: s })} className={chip(draft.status === s)}>
-                    {statusLabel(s, draft.kind)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {isContent(draft.kind) && (
-              <div className="space-y-3 rounded-xl border border-border-base dark:border-slate-700 p-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-text-muted">Content</p>
-                <label className="block space-y-1 text-xs font-semibold text-text-muted">
-                  Hook (first line)
-                  <input className={input} value={draft.hook} onChange={(e) => setDraft({ ...draft, hook: e.target.value })} placeholder="Scroll-stopping first line…" />
-                </label>
-                <label className="block space-y-1 text-xs font-semibold text-text-muted">
-                  Script
-                  <textarea rows={5} className={`${input} h-auto py-2`} value={draft.script} onChange={(e) => setDraft({ ...draft, script: e.target.value })} placeholder="Full script / what to say, line by line…" />
-                </label>
-                <label className="block space-y-1 text-xs font-semibold text-text-muted">
-                  Caption
-                  <textarea rows={3} className={`${input} h-auto py-2`} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} placeholder="Caption + hashtags…" />
-                </label>
-                <label className="block space-y-1 text-xs font-semibold text-text-muted">
-                  Call to action
-                  <input className={input} value={draft.cta} onChange={(e) => setDraft({ ...draft, cta: e.target.value })} placeholder="e.g. Call now · WhatsApp · Visit us" />
-                </label>
-              </div>
-            )}
-            <label className="block space-y-1 text-xs font-semibold text-text-muted">
-              {isContent(draft.kind) ? 'Internal notes (optional)' : 'Notes'}
-              <textarea
-                rows={2}
-                className={`${input} h-auto py-2`}
-                value={draft.notes}
-                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                placeholder={isContent(draft.kind) ? 'Private notes for your team…' : 'Place, who is coming, what to bring…'}
-              />
-            </label>
-            {isContent(draft.kind) && (
               <label className="block space-y-1 text-xs font-semibold text-text-muted">
-                Design preview link (Canva / Drive) · client approves it in their portal
-                <input className={input} value={draft.previewUrl} onChange={(e) => setDraft({ ...draft, previewUrl: e.target.value })} placeholder="https://www.canva.com/design/…" inputMode="url" />
+                Title
+                <input
+                  className={input}
+                  autoFocus
+                  value={draft.title}
+                  onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                  placeholder={isContent(draft.kind) ? 'e.g. Diwali offer reel' : draft.kind === 'Meeting' ? 'e.g. Monthly report call' : 'e.g. Shop photo shoot'}
+                />
               </label>
-            )}
-            {draft.clientComment && (
-              <div className={`rounded-lg p-3 text-sm ${draft.changeRequested ? 'bg-amber-50 border border-amber-300 dark:bg-amber-400/10' : 'bg-slate-50 dark:bg-slate-800 border border-border-base dark:border-slate-700'}`}>
-                <p className="font-semibold">{draft.changeRequested ? '✏️ Client asked for a change' : '💬 Client note'}</p>
-                <p className="mt-0.5">“{draft.clientComment}”</p>
-                {draft.changeRequested && (
-                  <button type="button" onClick={() => setDraft({ ...draft, changeRequested: false })} className="mt-2 text-xs font-bold underline">
-                    Mark change as done
-                  </button>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1 text-xs font-semibold text-text-muted">
+                  Date
+                  <input className={input} type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+                </label>
+                <label className="space-y-1 text-xs font-semibold text-text-muted">
+                  Time (optional)
+                  <input className={input} type="time" value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} />
+                </label>
+              </div>
+              {isContent(draft.kind) && (
+                <div>
+                  <p className="text-xs font-semibold text-text-muted mb-1.5">Where</p>
+                  <div className="flex flex-wrap gap-2">
+                    {PLATFORMS.map((p) => {
+                      const on = draft.platforms.includes(p);
+                      const Ic = PLATFORM_ICON[p];
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          title={p}
+                          aria-label={p}
+                          aria-pressed={on}
+                          onClick={() =>
+                            setDraft({ ...draft, platforms: on ? draft.platforms.filter((x) => x !== p) : [...draft.platforms, p] })
+                          }
+                          className={`w-10 h-10 grid place-items-center rounded-full border transition ${on ? 'border-transparent shadow-sm ring-2 ring-[#fcb632]/30' : 'text-text-muted border-border-base dark:border-slate-600 bg-cardbg dark:bg-slate-800 hover:border-slate-400'}`}
+                          style={on ? { backgroundColor: '#fcb632', color: '#001d21' } : undefined}
+                        >
+                          <Ic className="w-5 h-5" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <div>
+                <p className="text-xs font-semibold text-text-muted mb-1.5">Status</p>
+                <div className="flex flex-wrap gap-2">
+                  {statusFlow(draft.kind).map((s) => (
+                    <button key={s} type="button" onClick={() => setDraft({ ...draft, status: s })} className={chip(draft.status === s)}>
+                      {statusLabel(s, draft.kind)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                {isContent(draft.kind) ? 'Internal notes (optional)' : 'Notes'}
+                <textarea
+                  rows={2}
+                  className={`${input} h-auto py-2`}
+                  value={draft.notes}
+                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                  placeholder={isContent(draft.kind) ? 'Private notes for your team…' : 'Place, who is coming, what to bring…'}
+                />
+              </label>
+            </div>
+
+            {/* Right column: content + sharing (only for content kinds) */}
+            {isContent(draft.kind) && (
+              <div className="space-y-4">
+                <div className="space-y-3 rounded-xl border border-border-base dark:border-slate-700 p-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-text-muted">Content</p>
+                  <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                    Hook (first line)
+                    <input className={input} value={draft.hook} onChange={(e) => setDraft({ ...draft, hook: e.target.value })} placeholder="Scroll-stopping first line…" />
+                  </label>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-text-muted">Script</span>
+                      {draft.script.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setScriptView((v) => !v)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-secondary-accent hover:underline"
+                        >
+                          {scriptView ? <><Pencil className="w-3.5 h-3.5" /> Edit</> : <><Eye className="w-3.5 h-3.5" /> View</>}
+                        </button>
+                      )}
+                    </div>
+                    {scriptView && draft.script.trim() ? (
+                      <div className="rounded-lg border border-border-base dark:border-slate-600 bg-slate-50 dark:bg-slate-800/60 p-3 text-sm whitespace-pre-wrap max-h-56 overflow-y-auto leading-relaxed">
+                        {draft.script}
+                      </div>
+                    ) : (
+                      <textarea rows={7} className={`${input} h-auto py-2`} value={draft.script} onChange={(e) => setDraft({ ...draft, script: e.target.value })} placeholder="Full script / what to say, line by line…" />
+                    )}
+                  </div>
+                  <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                    Caption
+                    <textarea rows={3} className={`${input} h-auto py-2`} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} placeholder="Caption + hashtags…" />
+                  </label>
+                  <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                    Call to action
+                    <input className={input} value={draft.cta} onChange={(e) => setDraft({ ...draft, cta: e.target.value })} placeholder="e.g. Call now · WhatsApp · Visit us" />
+                  </label>
+                </div>
+                <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                  Design preview link (Canva / Drive) · client approves it in their portal
+                  <input className={input} value={draft.previewUrl} onChange={(e) => setDraft({ ...draft, previewUrl: e.target.value })} placeholder="https://www.canva.com/design/…" inputMode="url" />
+                </label>
+                {draft.clientComment && (
+                  <div className={`rounded-lg p-3 text-sm ${draft.changeRequested ? 'bg-amber-50 border border-amber-300 dark:bg-amber-400/10' : 'bg-slate-50 dark:bg-slate-800 border border-border-base dark:border-slate-700'}`}>
+                    <p className="font-semibold">{draft.changeRequested ? '✏️ Client asked for a change' : '💬 Client note'}</p>
+                    <p className="mt-0.5">“{draft.clientComment}”</p>
+                    {draft.changeRequested && (
+                      <button type="button" onClick={() => setDraft({ ...draft, changeRequested: false })} className="mt-2 text-xs font-bold underline">
+                        Mark change as done
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             )}
-            {error && <p className="text-xs text-rose-600">{error}</p>}
+
+            {/* Non-content client note (shoot / meeting) */}
+            {!isContent(draft.kind) && draft.clientComment && (
+              <div className={`rounded-lg p-3 text-sm ${draft.changeRequested ? 'bg-amber-50 border border-amber-300 dark:bg-amber-400/10' : 'bg-slate-50 dark:bg-slate-800 border border-border-base dark:border-slate-700'}`}>
+                <p className="font-semibold">{draft.changeRequested ? '✏️ Client asked for a change' : '💬 Client note'}</p>
+                <p className="mt-0.5">“{draft.clientComment}”</p>
+              </div>
+            )}
+
+            {error && <p className="text-xs text-rose-600 md:col-span-2">{error}</p>}
             <button type="submit" className="hidden" />
           </form>
         </Modal>
