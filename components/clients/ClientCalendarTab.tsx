@@ -4,7 +4,7 @@ import { BulkPlanModal } from './BulkPlanModal';
 import type { Client, ClientPlanItem, PlanKind, PlanStatus } from '../../types';
 import { planKinds } from '../../types';
 import { Modal } from '../common/Modal';
-import { dayKey, isContent, isLate, nextStatus, statusFlow, statusLabel, statusStyle, time12 } from './planUtils';
+import { dayKey, formatTagStyle, isContent, isLate, nextStatus, statusFlow, statusLabel, statusStyle, time12 } from './planUtils';
 
 /**
  * One client's planning calendar: posts, reels, stories, ads, shoots and
@@ -231,7 +231,7 @@ export const ClientCalendarTab: React.FC<{
                     isLate(i, todayKey) ? 'ring-1 ring-rose-500' : ''
                   }`}
                 >
-                  <span className="mr-1 px-1 py-px rounded bg-black/10 dark:bg-white/15 text-[8.5px] font-extrabold uppercase tracking-wide">{i.kind}</span>{i.changeRequested ? <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 mr-1 align-middle" title="Change requested" /> : null}{i.title}
+                  <span className={`mr-1 px-1 py-px rounded text-[8.5px] font-extrabold uppercase tracking-wide ${formatTagStyle(i.kind)}`}>{i.kind}</span>{i.changeRequested ? <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-400 mr-1 align-middle" title="Change requested" /> : null}{i.title}
                 </button>
               ))}
               {list.length > 3 && <span className="text-[11px] text-text-muted text-center">+{list.length - 3} more</span>}
@@ -264,7 +264,7 @@ export const ClientCalendarTab: React.FC<{
                 >
                   <button type="button" onClick={() => openEdit(i)} className="min-w-0 flex-1 text-left">
                     <p className="font-semibold text-sm text-text-heading dark:text-white truncate flex items-center gap-1.5">
-                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300">{i.kind}</span>
+                      <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide ${formatTagStyle(i.kind)}`}>{i.kind}</span>
                       <span className="truncate">{i.title}</span>
                     </p>
                     <p className="text-xs text-text-muted truncate">
