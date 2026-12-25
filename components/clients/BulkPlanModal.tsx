@@ -53,26 +53,63 @@ const CSV_TEMPLATE = `Date,Type,Title,Platforms,Time
 28 Oct,Shoot,Classroom photo shoot,,11 am
 30 Oct,Meeting,Monthly review call,,4 pm`;
 
-/** Parse one CSV line, respecting "quoted, fields". */
-function parseCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let cur = '', q = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+// A content sheet (with Hook/Script/Caption) a user can fill in Excel/Sheets.
+const CONTENT_CSV_TEMPLATE = `Type,Title,Date,Time,Where,Hook,Script,Caption,CTA
+Reel,Christmas offer reel,25 Dec 2026,7:00 PM,"Instagram, Facebook","Is Christmas ek gift jo yaad rahega","Scene 1: Patient muskura ke bahar aata hai
+Scene 2: Doctor offer batate hain","Merry Christmas! Aaj hi book karein. #Agra",WhatsApp 95573 38487`;
+
+/** Parse a whole CSV into rows of cells, honouring "quoted fields" that may
+ *  contain commas AND line breaks (so a multi-line script stays one cell). */
+function parseCsv(text: string): string[][] {
+  const s = text.replace(/\r\n?/g, '\n');
+  const rows: string[][] = [];
+  let row: string[] = [], cur = '', q = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (q) { if (ch === '"') { if (s[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
     else if (ch === '"') q = true;
-    else if (ch === ',') { out.push(cur); cur = ''; }
+    else if (ch === ',') { row.push(cur); cur = ''; }
+    else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
     else cur += ch;
   }
-  out.push(cur);
-  return out.map((s) => s.trim());
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.map((r) => r.map((c) => c.trim())).filter((r) => r.some((c) => c !== ''));
 }
 
-/** Turn an uploaded CSV into the pipe-separated list the parser already reads. */
-function csvToPipeList(text: string): string {
-  const rows = text.split(/\r?\n/).filter((l) => l.trim()).map(parseCsvLine);
-  const start = rows.length && /^date$/i.test(rows[0][0] || '') ? 1 : 0; // skip a header row
+/** Does this sheet carry full content (hook / script / caption)? */
+function headerIsContent(header: string[]): boolean {
+  const h = header.map((c) => c.toLowerCase());
+  return h.includes('hook') || h.includes('script') || h.includes('caption');
+}
+
+/** A simple Date|Type|Title|Platforms|Time sheet → the pipe list the parser reads. */
+function csvRowsToListText(rows: string[][]): string {
+  const start = rows.length && /^date$/i.test(rows[0][0] || '') ? 1 : 0;
   return rows.slice(start).map((cells) => cells.join(' | ')).join('\n');
+}
+
+/** A full-content sheet → the labelled blocks the "From Claude" parser reads. */
+function csvRowsToContentText(rows: string[][]): string {
+  if (rows.length < 2) return '';
+  const header = rows[0].map((c) => c.toLowerCase());
+  const idx = (name: string) => header.indexOf(name);
+  const order: [string, string][] = [['type', 'Type'], ['title', 'Title'], ['date', 'Date'], ['time', 'Time'], ['where', 'Where'], ['platforms', 'Where'], ['hook', 'Hook'], ['script', 'Script'], ['caption', 'Caption'], ['cta', 'CTA'], ['notes', 'Notes']];
+  const blocks: string[] = [];
+  for (let r = 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const lines: string[] = [];
+    const used = new Set<string>();
+    for (const [col, label] of order) {
+      const i = idx(col);
+      if (i < 0 || used.has(label)) continue;
+      const v = (cells[i] || '').trim();
+      if (!v) continue;
+      used.add(label);
+      lines.push(/\n/.test(v) ? `${label}:\n${v}` : `${label}: ${v}`);
+    }
+    if (lines.length) blocks.push(lines.join('\n'));
+  }
+  return blocks.join('\n---\n');
 }
 
 /** Download a string as a file (used for the CSV template). */
@@ -140,7 +177,7 @@ export function parseKind(raw: string): PlanKind | null {
   const s = raw.trim().toLowerCase();
   if (!s) return null;
   if (/^(post|photo|image|carousel|creative)s?$/.test(s)) return 'Post';
-  if (/^(reel|video|short)s?$/.test(s)) return 'Reel';
+  if (/^(reel|video|short|youtube|yt|long)s?$/.test(s)) return 'Reel';
   if (/^stor(y|ies)$/.test(s)) return 'Story';
   if (/^(ad|ads|advert|campaign)$/.test(s)) return 'Ad';
   if (/^shoots?$/.test(s)) return 'Shoot';
@@ -326,6 +363,31 @@ export const BulkPlanModal: React.FC<{
   const good = candidates.filter((r) => r.problems.length === 0 && !r.duplicate);
   const bad = candidates.filter((r) => r.problems.length > 0);
 
+  // One uploader for both tabs: a content sheet (Hook/Script/Caption) routes to
+  // the "From Claude" tab; a simple list routes to "Paste list".
+  const handleUpload = (file: File | undefined) => {
+    setFileMsg('');
+    if (!file) return;
+    if (/\.xlsx?$/i.test(file.name)) { setFileMsg('Excel file: in Excel use File → Save As → CSV (UTF-8), then upload that CSV.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      const isCsv = /\.csv$/i.test(file.name);
+      const rows = isCsv ? parseCsv(raw) : raw.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split(/\t|\|/).map((c) => c.trim()));
+      if (!rows.length) { setFileMsg('That file looked empty.'); return; }
+      if (headerIsContent(rows[0])) {
+        setClaudeText(csvRowsToContentText(rows));
+        setTab('claude');
+        setFileMsg(`Loaded "${file.name}" as content — ${Math.max(0, rows.length - 1)} posts. Check the preview below, then Add.`);
+      } else {
+        setText(isCsv ? csvRowsToListText(rows) : raw);
+        setTab('paste');
+        setFileMsg(`Loaded "${file.name}". Check the preview below, then Add.`);
+      }
+    };
+    reader.readAsText(file);
+  };
+
   const save = () => {
     if (!who || !good.length) return;
     const now = new Date().toISOString();
@@ -454,20 +516,7 @@ export const BulkPlanModal: React.FC<{
                   type="file"
                   accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
                   className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!f) return;
-                    if (/\.xlsx?$/i.test(f.name)) { setFileMsg('Excel file: in Excel choose File → Save As → CSV, then upload that. (Or just copy the cells and paste below.)'); return; }
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      const raw = String(reader.result || '');
-                      const asList = f.name.toLowerCase().endsWith('.csv') ? csvToPipeList(raw) : raw;
-                      setText(asList);
-                      setFileMsg(`Loaded "${f.name}". Check the preview below, then Add.`);
-                    };
-                    reader.readAsText(f);
-                  }}
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleUpload(f); }}
                 />
               </label>
               <button type="button" onClick={() => downloadText('content-calendar-template.csv', CSV_TEMPLATE)} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold inline-flex items-center gap-1.5">
@@ -503,8 +552,25 @@ export const BulkPlanModal: React.FC<{
         {tab === 'claude' && (
           <div className="space-y-2">
             <p className="text-sm text-text-muted">
-              Paste one or more full posts in the <b className="text-text-base dark:text-slate-200">fixed Techinfigo format</b>. Content comes too (Hook, Script, Caption, CTA) and shows to the client. Separate posts with a line of <code className="font-mono">---</code>, or just start each with <code className="font-mono">Type:</code>.
+              Upload a <b className="text-text-base dark:text-slate-200">content CSV / Excel sheet</b> (columns: Type, Title, Date, Time, Where, Hook, Script, Caption, CTA), or paste posts in the fixed format. Content (Hook, Script, Caption, CTA) comes too and shows to the client. Separate pasted posts with <code className="font-mono">---</code> or start each with <code className="font-mono">Type:</code>.
             </p>
+
+            <div className="flex flex-wrap gap-2 text-xs">
+              <label className="px-3 py-1.5 rounded-lg bg-secondary-accent text-secondary-accent-text font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5" /> Upload content CSV / Excel
+                <input
+                  type="file"
+                  accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+                  className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleUpload(f); }}
+                />
+              </label>
+              <button type="button" onClick={() => downloadText('content-calendar-template.csv', CONTENT_CSV_TEMPLATE)} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold inline-flex items-center gap-1.5">
+                <Download className="w-3.5 h-3.5" /> Download content template
+              </button>
+            </div>
+            {fileMsg && <p className="text-xs text-secondary-accent font-semibold">{fileMsg}</p>}
+
             <textarea
               value={claudeText}
               onChange={(e) => setClaudeText(e.target.value)}
@@ -520,7 +586,7 @@ export const BulkPlanModal: React.FC<{
                 Copy blank format
               </button>
               {claudeText && (
-                <button type="button" onClick={() => setClaudeText('')} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold">
+                <button type="button" onClick={() => { setClaudeText(''); setFileMsg(''); }} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold">
                   Clear
                 </button>
               )}
