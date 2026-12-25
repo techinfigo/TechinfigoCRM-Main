@@ -79,6 +79,8 @@ import { FinanceView } from "./components/views/FinanceView";
 import { HRModuleView } from "./components/views/hr_module/HRModuleView";
 import { CalendarView } from "./components/views/CalendarView";
 import { SettingsView } from "./components/views/SettingsView";
+import { PackageRatesSettingsView } from "./components/settings/sections/PackageRatesSettingsView";
+import { PackageBuilderView } from "./components/settings/sections/PackageBuilderView";
 import { UserProfileView } from "./components/views/UserProfileView";
 import { CommunicationView } from "./components/views/CommunicationView";
 import { OnboardingView } from "./components/views/OnboardingView";
@@ -2467,6 +2469,29 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
 
   const renderView = () => {
     switch (currentView) {
+      case "PACKAGE_BUILDER":
+        // My Agency pricing tool as its own module (secret rates + builder).
+        return (
+          <div className="p-4 sm:p-6 space-y-6 overflow-y-auto h-full">
+            <PackageRatesSettingsView
+              appSettings={appSettings}
+              onSaveSettings={(newSettings) => setAppSettings(newSettings)}
+              hasPermission={hasPermission}
+              currentUserName={currentUser?.name}
+            />
+            <PackageBuilderView
+              appSettings={appSettings}
+              onSaveSettings={(newSettings) => setAppSettings(newSettings)}
+              hasPermission={hasPermission}
+              clients={clients}
+              onUpdateClient={(c) => setClients(clients.map((x) => (x.id === c.id ? c : x)), { type: "update", payload: { old: clients.find((x) => x.id === c.id), new: c }, description: `Updated ${c.name} package` })}
+              onCreateQuotation={(data) => {
+                handleSaveProposal({ clientId: data.clientId, title: data.title, subject: data.title, content: data.content, message: data.content, estimatedBudget: data.budget, status: "Draft" });
+              }}
+              currentUserName={currentUser?.name}
+            />
+          </div>
+        );
       case "DASHBOARD":
         return (
           <DashboardView

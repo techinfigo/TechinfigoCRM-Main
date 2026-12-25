@@ -26,7 +26,8 @@ import {
     ClipboardCheck,
     BookOpen, // for SOPs
     FileSearch, // for Audits
-    Webhook
+    Webhook,
+    Calculator // for Package Builder
 } from 'lucide-react';
 
 interface NavItemProps {
@@ -124,6 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { view: 'MY_TASKS', label: 'My Tasks', icon: <ClipboardCheck />, feature: 'myTasks', permission: 'canView' },
     { view: 'HR_MODULE', label: 'HR Module', icon: <HeartHandshake />, feature: 'hrModule', permission: 'canViewHRModule' },
     { view: 'FINANCE', label: 'Finance', icon: <Banknote />, feature: 'finance', permission: 'canView' },
+    { view: 'PACKAGE_BUILDER', label: 'Package Builder', icon: <Calculator />, feature: 'adminPanel', permission: 'canView' },
     { view: 'AUDITS', label: 'Audits', icon: <FileSearch />, feature: 'marketingAudits', permission: 'canView' },
     { view: 'CALENDAR', label: 'Calendar', icon: <Calendar />, feature: 'calendar', permission: 'canView' },
     { view: 'SOP_LIBRARY', label: 'SOP Library', icon: <BookOpen />, feature: 'sopLibrary', permission: 'canView' },
