@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus, Eye, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus, Eye } from 'lucide-react';
 import { BulkPlanModal } from './BulkPlanModal';
 import type { Client, ClientPlanItem, PlanKind, PlanStatus } from '../../types';
 import { planKinds } from '../../types';
@@ -70,7 +70,7 @@ export const ClientCalendarTab: React.FC<{
   const [bulkOpen, setBulkOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [scriptView, setScriptView] = useState(false);
+  const [scriptPopup, setScriptPopup] = useState(false);
   const todayKey = dayKey(new Date());
 
   const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
@@ -116,12 +116,12 @@ export const ClientCalendarTab: React.FC<{
 
   const openNew = (date?: string) => {
     setError(null);
-    setScriptView(false);
+    setScriptPopup(false);
     setDraft(blank(date || (todayKey.startsWith(monthPrefix) ? todayKey : `${monthPrefix}-01`)));
   };
   const openEdit = (i: ClientPlanItem) => {
     setError(null);
-    setScriptView(i.script?.trim() ? true : false);
+    setScriptPopup(false);
     setDraft({ id: i.id, date: i.date, time: i.time || '', kind: i.kind, title: i.title, platforms: i.platforms || [], status: i.status, notes: i.notes || '', previewUrl: i.previewUrl || '', hook: i.hook || '', script: i.script || '', caption: i.caption || '', cta: i.cta || '', clientComment: i.clientComment, changeRequested: i.changeRequested });
   };
 
@@ -458,20 +458,14 @@ export const ClientCalendarTab: React.FC<{
                       {draft.script.trim() && (
                         <button
                           type="button"
-                          onClick={() => setScriptView((v) => !v)}
+                          onClick={() => setScriptPopup(true)}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-secondary-accent hover:underline"
                         >
-                          {scriptView ? <><Pencil className="w-3.5 h-3.5" /> Edit</> : <><Eye className="w-3.5 h-3.5" /> View</>}
+                          <Eye className="w-3.5 h-3.5" /> View full
                         </button>
                       )}
                     </div>
-                    {scriptView && draft.script.trim() ? (
-                      <div className="rounded-lg border border-border-base dark:border-slate-600 bg-slate-50 dark:bg-slate-800/60 p-3 text-sm whitespace-pre-wrap max-h-56 overflow-y-auto leading-relaxed">
-                        {draft.script}
-                      </div>
-                    ) : (
-                      <textarea rows={7} className={`${input} h-auto py-2`} value={draft.script} onChange={(e) => setDraft({ ...draft, script: e.target.value })} placeholder="Full script / what to say, line by line…" />
-                    )}
+                    <textarea rows={7} className={`${input} h-auto py-2`} value={draft.script} onChange={(e) => setDraft({ ...draft, script: e.target.value })} placeholder="Full script / what to say, line by line…" />
                   </div>
                   <label className="block space-y-1 text-xs font-semibold text-text-muted">
                     Caption
@@ -550,6 +544,48 @@ export const ClientCalendarTab: React.FC<{
               </button>
             </div>
             <p className="text-xs text-text-muted">Tip: after removing, use <b>Bulk add → From Claude → Upload content CSV</b> to put the full posts back with their scripts.</p>
+          </div>
+        </Modal>
+      )}
+      {scriptPopup && draft && (
+        <Modal isOpen onClose={() => setScriptPopup(false)} title="Script" size="2xl" overrideZIndex="z-[1100]">
+          <div className="space-y-4">
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-border-base dark:border-slate-700 shadow-sm p-6 sm:p-8 max-h-[70vh] overflow-y-auto">
+              <h3 className="text-lg font-bold text-text-heading dark:text-white">{draft.title || 'Untitled'}</h3>
+              <p className="text-xs text-text-muted mt-1">
+                {draft.kind}
+                {draft.date ? ` · ${new Date(`${draft.date}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                {draft.time ? ` · ${draft.time}` : ''}
+                {draft.platforms?.length ? ` · ${draft.platforms.join(', ')}` : ''}
+              </p>
+              <div className="mt-3 border-t border-border-base dark:border-slate-700" />
+              {draft.hook?.trim() && (
+                <div className="mt-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Hook</p>
+                  <p className="mt-1 text-sm font-semibold text-text-base dark:text-slate-100">{draft.hook}</p>
+                </div>
+              )}
+              <div className="mt-4">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Script</p>
+                <div className="mt-1 whitespace-pre-wrap text-[15px] leading-8 text-text-base dark:text-slate-100">{draft.script}</div>
+              </div>
+              {draft.caption?.trim() && (
+                <div className="mt-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Caption</p>
+                  <div className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text-base dark:text-slate-100">{draft.caption}</div>
+                </div>
+              )}
+              {draft.cta?.trim() && (
+                <div className="mt-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Call to action</p>
+                  <p className="mt-1 text-sm font-semibold text-text-base dark:text-slate-100">{draft.cta}</p>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => navigator.clipboard?.writeText(draft.script || '')} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold">Copy script</button>
+              <button type="button" onClick={() => setScriptPopup(false)} className="px-3 py-1.5 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold">Close</button>
+            </div>
           </div>
         </Modal>
       )}
