@@ -43,7 +43,7 @@ Hook: Thand mein aankhein kyun dukhti hain?
 Caption: 3 easy tips. #EyeCare #Agra
 CTA: Call now`;
 
-type Row = { date: string; kind: PlanKind | ''; title: string; platforms: string[]; time: string; problems: string[]; duplicate?: boolean; /** what is typed in the table's platforms box */ pText?: string; /** full content, when a row came from the Claude paste tab */ content?: ContentPatch };
+type Row = { date: string; kind: PlanKind | ''; title: string; platforms: string[]; time: string; problems: string[]; duplicate?: boolean; /** id of the post already in the calendar it matches (for "update existing") */ existingId?: string; /** what is typed in the table's platforms box */ pText?: string; /** full content, when a row came from the Claude paste tab */ content?: ContentPatch };
 
 // The list format, and a CSV template a user can open in Excel / Google Sheets.
 const LIST_FORMAT = 'Date | Type | Title | Platforms | Time';
@@ -354,14 +354,21 @@ export const BulkPlanModal: React.FC<{
             return { date: patch.date || '', kind: patch.kind || '', title: patch.title || '', platforms: patch.platforms || [], time: patch.time || '', problems, content: patch } as Row;
           })
         : rows.filter((r) => r.title.trim() || r.date).map((r) => checkRow(r));
-    return list.map((r) => ({
-      ...r,
-      duplicate: !!who && r.problems.length === 0 && existing.some((e) => e.clientId === who.id && e.date === r.date && e.kind === r.kind && e.title.trim().toLowerCase() === r.title.trim().toLowerCase()),
-    }));
+    return list.map((r) => {
+      const match = who && r.problems.length === 0 ? existing.find((e) => e.clientId === who.id && e.date === r.date && e.kind === r.kind && e.title.trim().toLowerCase() === r.title.trim().toLowerCase()) : undefined;
+      return { ...r, duplicate: !!match, existingId: match?.id };
+    });
   }, [tab, text, claudeText, rows, ref, existing, who]);
 
-  const good = candidates.filter((r) => r.problems.length === 0 && !r.duplicate);
+  // When on, posts already in the calendar are UPDATED with the uploaded content
+  // instead of being skipped (so re-uploading a sheet refreshes script/caption).
+  const [updateExisting, setUpdateExisting] = useState(false);
+  const rowHasContent = (r: Row) => !!(r.content && (r.content.hook || r.content.script || r.content.caption || r.content.cta || r.content.notes));
+
+  const good = candidates.filter((r) => r.problems.length === 0 && (!r.duplicate || (updateExisting && r.existingId)));
   const bad = candidates.filter((r) => r.problems.length > 0);
+  const dupCount = candidates.filter((r) => r.duplicate).length;
+  const updatableCount = candidates.filter((r) => r.duplicate && r.existingId && rowHasContent(r)).length;
 
   // One uploader for both tabs: a content sheet (Hook/Script/Caption) routes to
   // the "From Claude" tab; a simple list routes to "Paste list".
@@ -391,28 +398,38 @@ export const BulkPlanModal: React.FC<{
   const save = () => {
     if (!who || !good.length) return;
     const now = new Date().toISOString();
+    const contentFields = (r: Row) => ({
+      ...(r.content && isContent(r.kind as PlanKind)
+        ? {
+            ...(r.content.hook?.trim() ? { hook: r.content.hook.trim() } : {}),
+            ...(r.content.script?.trim() ? { script: r.content.script.trim() } : {}),
+            ...(r.content.caption?.trim() ? { caption: r.content.caption.trim() } : {}),
+            ...(r.content.cta?.trim() ? { cta: r.content.cta.trim() } : {}),
+          }
+        : {}),
+      ...(r.content?.notes?.trim() ? { notes: r.content.notes.trim() } : {}),
+    });
     onAdd(
-      good.map((r, i) => ({
-        id: `plan-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-        clientId: who.id,
-        date: r.date,
-        time: r.time || undefined,
-        kind: r.kind as PlanKind,
-        title: r.title.trim(),
-        platforms: isContent(r.kind as PlanKind) ? (r.platforms.length ? r.platforms : ['Instagram']) : [],
-        status: 'Idea',
-        ...(r.content && isContent(r.kind as PlanKind)
-          ? {
-              ...(r.content.hook?.trim() ? { hook: r.content.hook.trim() } : {}),
-              ...(r.content.script?.trim() ? { script: r.content.script.trim() } : {}),
-              ...(r.content.caption?.trim() ? { caption: r.content.caption.trim() } : {}),
-              ...(r.content.cta?.trim() ? { cta: r.content.cta.trim() } : {}),
-            }
-          : {}),
-        ...(r.content?.notes?.trim() ? { notes: r.content.notes.trim() } : {}),
-        createdAt: now,
-        updatedAt: now,
-      })),
+      good.map((r, i) => {
+        // Update a post already in the calendar: keep its id/status, refresh content.
+        if (updateExisting && r.existingId) {
+          const old = existing.find((e) => e.id === r.existingId);
+          if (old) return { ...old, time: r.time || old.time, platforms: isContent(r.kind as PlanKind) && r.platforms.length ? r.platforms : old.platforms, ...contentFields(r), updatedAt: now };
+        }
+        return {
+          id: `plan-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+          clientId: who.id,
+          date: r.date,
+          time: r.time || undefined,
+          kind: r.kind as PlanKind,
+          title: r.title.trim(),
+          platforms: isContent(r.kind as PlanKind) ? (r.platforms.length ? r.platforms : ['Instagram']) : [],
+          status: 'Idea' as const,
+          ...contentFields(r),
+          createdAt: now,
+          updatedAt: now,
+        };
+      }),
     );
     onClose();
   };
@@ -461,22 +478,31 @@ export const BulkPlanModal: React.FC<{
       size="3xl"
       title={who ? `Bulk add · ${who.companyName || who.name}` : 'Bulk add to a client calendar'}
       footer={
-        <div className="flex flex-wrap items-center gap-3 w-full">
-          <p className="text-sm text-text-muted mr-auto">
-            {good.length} ready{bad.length ? <span className="text-rose-600 font-semibold"> · {bad.length} need fixing</span> : null}
-            {candidates.some((r) => r.duplicate) ? <span> · {candidates.filter((r) => r.duplicate).length} already in calendar (skipped)</span> : null}
-          </p>
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold">
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            disabled={!who || !good.length}
-            className="px-4 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold disabled:opacity-40"
-          >
-            Add {good.length} item{good.length === 1 ? '' : 's'}
-          </button>
+        <div className="flex flex-col gap-2 w-full">
+          {updatableCount > 0 && (
+            <label className="flex items-start gap-2 text-xs font-semibold text-text-base dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} className="mt-0.5 accent-secondary-accent" />
+              <span>Update the {updatableCount} post{updatableCount === 1 ? '' : 's'} already in the calendar with this content (refresh script / caption / CTA) instead of skipping them.</span>
+            </label>
+          )}
+          <div className="flex flex-wrap items-center gap-3 w-full">
+            <p className="text-sm text-text-muted mr-auto">
+              {good.length} ready{updateExisting && updatableCount > 0 ? <span className="text-emerald-600 font-semibold"> ({updatableCount} will update)</span> : null}
+              {bad.length ? <span className="text-rose-600 font-semibold"> · {bad.length} need fixing</span> : null}
+              {!updateExisting && dupCount ? <span> · {dupCount} already in calendar (skipped)</span> : null}
+            </p>
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              disabled={!who || !good.length}
+              className="px-4 py-2 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold disabled:opacity-40"
+            >
+              {updateExisting && updatableCount > 0 ? `Save ${good.length}` : `Add ${good.length}`} item{good.length === 1 ? '' : 's'}
+            </button>
+          </div>
         </div>
       }
     >

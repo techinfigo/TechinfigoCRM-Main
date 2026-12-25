@@ -3118,7 +3118,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             leaveRequests={leaveRequests}
             clients={clients}
             clientPlans={clientPlans}
-            onAddClientPlans={(items) => setClientPlans((prev) => [...prev, ...items])}
+            onAddClientPlans={(items) => setClientPlans((prev) => { const m = new Map(prev.map((p) => [p.id, p])); items.forEach((it) => m.set(it.id, it)); return [...m.values()]; })}
             customEvents={customCalendarEvents}
             onAddCustomEvent={(title, date, notes) =>
               setCustomCalendarEvents((prev) => [
