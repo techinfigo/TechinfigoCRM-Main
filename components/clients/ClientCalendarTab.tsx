@@ -618,20 +618,16 @@ export const ClientCalendarTab: React.FC<{
                     <div className="rounded-lg px-4 py-3 whitespace-pre-wrap text-[14px] leading-7" style={{ backgroundColor: '#fff', border: '1px solid #e2dcc9' }}>{draft.script}</div>
                   )}
 
-                  {(draft.caption?.trim() || draft.cta?.trim()) && (
-                    <div className="grid sm:grid-cols-2 gap-4 mt-5">
-                      {draft.caption?.trim() && (
-                        <div>
-                          <div className="text-[10px] font-bold tracking-wider" style={{ color: '#6b7064' }}>CAPTION</div>
-                          <div className="text-[12px] mt-1 whitespace-pre-wrap leading-5">{draft.caption}</div>
-                        </div>
-                      )}
-                      {draft.cta?.trim() && (
-                        <div>
-                          <div className="text-[10px] font-bold tracking-wider" style={{ color: '#6b7064' }}>CALL TO ACTION</div>
-                          <div className="text-[12px] font-semibold mt-1 leading-5">{draft.cta}</div>
-                        </div>
-                      )}
+                  {draft.caption?.trim() && (
+                    <div className="mt-5">
+                      <div className="text-[10px] font-bold tracking-wider" style={{ color: '#6b7064' }}>CAPTION</div>
+                      <div className="text-[13px] mt-1 whitespace-pre-wrap leading-6">{draft.caption}</div>
+                    </div>
+                  )}
+                  {draft.cta?.trim() && (
+                    <div className="mt-5">
+                      <div className="text-[10px] font-bold tracking-wider" style={{ color: '#6b7064' }}>CALL TO ACTION</div>
+                      <div className="text-[13px] font-semibold mt-1 leading-6">{draft.cta}</div>
                     </div>
                   )}
                 </div>
