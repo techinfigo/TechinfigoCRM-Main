@@ -66,10 +66,11 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
   // and placeholders). Removing them keeps Settings to what actually works.
   // Hidden: developer/backend features + module-settings pages whose toggles
   // don't persist or control real behaviour yet. Finance settings stays (it's real).
-  const HIDDEN_SECTIONS = ['integrations', 'apiAndWebhooks', 'automation', 'formResponses', 'systemLogs', 'billingAndSubscription', 'leadsSettings', 'clientsSettings', 'projectsSettings', 'hrModuleSettings', 'calendarSettings', 'notifications'];
+  // Package Rates & Builder moved to their own main-menu module, so they no
+  // longer appear under Settings.
+  const HIDDEN_SECTIONS = ['integrations', 'apiAndWebhooks', 'automation', 'formResponses', 'systemLogs', 'billingAndSubscription', 'leadsSettings', 'clientsSettings', 'projectsSettings', 'hrModuleSettings', 'calendarSettings', 'notifications', 'packageRates', 'packageBuilder'];
   const visibleItems = navItems.filter(item =>
     !HIDDEN_SECTIONS.includes(item.id) &&
-    // Part K: Package Rates & Builder are always on now (no switch to hunt for).
     // errorLogV1: Error Log only shows when the flag is on.
     (item.id !== 'errorLog' || errorLogEnabled()) &&
     // consentRecordV1: Consent Records only shows when the flag is on.
