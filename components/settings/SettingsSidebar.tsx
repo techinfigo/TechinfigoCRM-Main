@@ -10,7 +10,7 @@ import {
 import {
     Settings, Users, Shield, Lock, CreditCard, LayoutGrid, Bell, Mail, PlusCircle, Link, FileSearch, Download, Store, Wallet, HeartPulse, Calculator
 } from 'lucide-react';
-import { packageBuilderEnabled, settingsSplitEnabled, errorLogEnabled, consentRecordEnabled } from '../../phase2Flags';
+import { settingsSplitEnabled, errorLogEnabled, consentRecordEnabled } from '../../phase2Flags';
 
 // settingsSplitV1: which side each settings section belongs to. Client Portal =
 // the client-CRM / client-facing settings; everything else is Agency. Hidden
@@ -69,8 +69,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeSection,
   const HIDDEN_SECTIONS = ['integrations', 'apiAndWebhooks', 'automation', 'formResponses', 'systemLogs', 'billingAndSubscription', 'leadsSettings', 'clientsSettings', 'projectsSettings', 'hrModuleSettings', 'calendarSettings', 'notifications'];
   const visibleItems = navItems.filter(item =>
     !HIDDEN_SECTIONS.includes(item.id) &&
-    // Part K: Package Rates & Builder only show when the package_builder flag is on.
-    ((item.id !== 'packageRates' && item.id !== 'packageBuilder') || packageBuilderEnabled()) &&
+    // Part K: Package Rates & Builder are always on now (no switch to hunt for).
     // errorLogV1: Error Log only shows when the flag is on.
     (item.id !== 'errorLog' || errorLogEnabled()) &&
     // consentRecordV1: Consent Records only shows when the flag is on.
