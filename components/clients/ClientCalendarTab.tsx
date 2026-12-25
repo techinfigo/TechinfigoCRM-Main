@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus, Eye } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, CalendarDays, Trash2, MessageCircle, ListPlus, Eye, Copy, Check } from 'lucide-react';
 import { BulkPlanModal } from './BulkPlanModal';
 import type { Client, ClientPlanItem, PlanKind, PlanStatus } from '../../types';
 import { planKinds } from '../../types';
@@ -90,6 +90,22 @@ export const ClientCalendarTab: React.FC<{
   const [removeOpen, setRemoveOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scriptPopup, setScriptPopup] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyScript = async (text: string) => {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+      else throw new Error('no clipboard');
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+      } catch { /* ignore */ }
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
   const todayKey = dayKey(new Date());
 
   const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
@@ -477,7 +493,7 @@ export const ClientCalendarTab: React.FC<{
                       {draft.script.trim() && (
                         <button
                           type="button"
-                          onClick={() => setScriptPopup(true)}
+                          onClick={() => { setScriptPopup(true); setCopied(false); }}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-secondary-accent hover:underline"
                         >
                           <Eye className="w-3.5 h-3.5" /> View full
@@ -621,7 +637,9 @@ export const ClientCalendarTab: React.FC<{
                 </div>
               </div>
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => navigator.clipboard?.writeText(draft.script || '')} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold">Copy script</button>
+                <button type="button" onClick={() => copyScript(draft.script || '')} className={`px-3 py-1.5 rounded-lg border text-sm font-semibold inline-flex items-center gap-1.5 ${copied ? 'border-emerald-500 text-emerald-600' : 'border-border-base dark:border-slate-600'}`}>
+                  {copied ? <><Check className="w-3.5 h-3.5" /> Copied</> : <><Copy className="w-3.5 h-3.5" /> Copy script</>}
+                </button>
                 <button type="button" onClick={() => setScriptPopup(false)} className="px-3 py-1.5 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold">Close</button>
               </div>
             </div>
