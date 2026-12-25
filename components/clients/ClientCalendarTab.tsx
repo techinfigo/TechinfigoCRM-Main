@@ -88,6 +88,14 @@ export const ClientCalendarTab: React.FC<{
   const [draft, setDraft] = useState<Draft | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
+  const [view, setView] = useState<'calendar' | 'board' | 'list'>('calendar');
+  const [listFilter, setListFilter] = useState<PlanStatus | 'all'>('all');
+  const [dragId, setDragId] = useState<string | null>(null);
+  const BOARD_COLS: PlanStatus[] = ['Idea', 'Making', 'Approved', 'Done'];
+  const moveTo = (id: string, status: PlanStatus) => {
+    const it = items.find((x) => x.id === id);
+    if (it && it.status !== status && statusFlow(it.kind).includes(status)) onSave({ ...it, status, updatedAt: new Date().toISOString() });
+  };
   const [error, setError] = useState<string | null>(null);
   const [scriptPopup, setScriptPopup] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -266,6 +274,16 @@ export const ClientCalendarTab: React.FC<{
         </div>
       </div>
 
+      {/* View switcher: Calendar · Board · List */}
+      <div className="inline-flex self-start rounded-lg bg-slate-100 dark:bg-slate-800 p-1 gap-1">
+        {([['calendar', 'Calendar'], ['board', 'Board'], ['list', 'List']] as const).map(([v, label]) => (
+          <button key={v} type="button" onClick={() => setView(v)} className={`px-3.5 py-1.5 rounded-md text-sm font-semibold transition ${view === v ? 'bg-secondary-accent text-secondary-accent-text shadow-sm' : 'text-text-muted hover:text-text-heading'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'calendar' && (<>
       {/* Month grid (tablet / laptop) */}
       <div className="hidden sm:grid grid-cols-7 gap-px bg-slate-200 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-700/60 rounded-xl overflow-hidden">
         {WEEKDAYS.map((d) => (
@@ -363,6 +381,86 @@ export const ClientCalendarTab: React.FC<{
       </div>
 
       <p className="hidden sm:block text-xs text-text-muted">Click a day to add a plan. Click a plan to change it or move it along.</p>
+      </>)}
+
+      {/* Board view — stage-wise (like Leads) */}
+      {view === 'board' && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {BOARD_COLS.map((st) => {
+            const col = monthItems.filter((i) => i.status === st);
+            return (
+              <div
+                key={st}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => { if (dragId) moveTo(dragId, st); setDragId(null); }}
+                className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-border-base dark:border-slate-700 p-2 min-h-[140px]"
+              >
+                <div className="flex items-center justify-between px-1 py-1 mb-1.5">
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${statusStyle(st)}`}>{statusLabel(st, 'Reel')}</span>
+                  <span className="text-xs font-semibold text-text-muted">{col.length}</span>
+                </div>
+                <div className="space-y-2">
+                  {col.map((i) => (
+                    <div
+                      key={i.id}
+                      draggable
+                      onDragStart={() => setDragId(i.id)}
+                      onClick={() => openEdit(i)}
+                      className="rounded-lg bg-white dark:bg-slate-900 border border-border-base dark:border-slate-700 p-2.5 cursor-pointer hover:border-slate-400 dark:hover:border-slate-500"
+                    >
+                      <span className={`px-1.5 py-px rounded text-[9px] font-extrabold uppercase tracking-wide ${formatTagStyle(i.kind)}`}>{i.kind}</span>
+                      {i.changeRequested && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-rose-400 align-middle" title="Change requested" />}
+                      <p className="text-[13px] font-semibold text-text-heading dark:text-white mt-1.5">{i.title}</p>
+                      <p className="text-[11px] text-text-muted mt-1">{niceDay(i.date)}{i.platforms?.length && isContent(i.kind) ? ` · ${i.platforms.join(' · ')}` : ''}</p>
+                    </div>
+                  ))}
+                  {col.length === 0 && <p className="text-[11px] text-text-muted text-center py-4">—</p>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* List view — status filter + table */}
+      {view === 'list' && (() => {
+        const shown = monthItems.filter((i) => listFilter === 'all' || i.status === listFilter);
+        return (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {(['all', ...BOARD_COLS] as const).map((f) => {
+                const n = f === 'all' ? monthItems.length : monthItems.filter((i) => i.status === f).length;
+                return (
+                  <button key={f} type="button" onClick={() => setListFilter(f)} className={`text-xs font-semibold rounded-full px-3 py-1 ${listFilter === f ? 'bg-secondary-accent text-secondary-accent-text' : 'border border-border-base dark:border-slate-600 text-text-muted hover:text-text-heading'}`}>
+                    {f === 'all' ? 'All' : statusLabel(f as PlanStatus, 'Reel')} {n}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-border-base dark:border-slate-700">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[10px] font-bold uppercase tracking-wide text-text-muted bg-slate-50 dark:bg-slate-800/60">
+                    <th className="px-3 py-2">Type</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">Where</th><th className="px-3 py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((i) => (
+                    <tr key={i.id} onClick={() => openEdit(i)} className="border-t border-border-base dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <td className="px-3 py-2"><span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide ${formatTagStyle(i.kind)}`}>{i.kind}</span></td>
+                      <td className="px-3 py-2 font-semibold text-text-heading dark:text-white">{i.title}{i.changeRequested ? <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-rose-400 align-middle" title="Change requested" /> : null}</td>
+                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{niceDay(i.date)}</td>
+                      <td className="px-3 py-2 text-text-muted text-xs">{i.platforms?.length && isContent(i.kind) ? i.platforms.join(', ') : '—'}</td>
+                      <td className="px-3 py-2"><button type="button" onClick={(e) => { e.stopPropagation(); advance(i); }} title={nextStatus(i) ? `Mark ${statusLabel(nextStatus(i)!, i.kind)}` : undefined} className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${statusStyle(i.status)}`}>{statusLabel(i.status, i.kind)}{nextStatus(i) ? ' ›' : ''}</button></td>
+                    </tr>
+                  ))}
+                  {shown.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-text-muted text-sm">Nothing here.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Add / edit */}
       {draft && (
