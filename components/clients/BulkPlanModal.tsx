@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, AlertTriangle, ClipboardPaste, Table2, Repeat, Plus, Trash2, Sparkles } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, ClipboardPaste, Table2, Repeat, Plus, Trash2, Sparkles, Upload, Download } from 'lucide-react';
 import type { Client, ClientPlanItem, PlanKind } from '../../types';
 import { planKinds } from '../../types';
 import { Modal } from '../common/Modal';
@@ -44,6 +44,47 @@ Caption: 3 easy tips. #EyeCare #Agra
 CTA: Call now`;
 
 type Row = { date: string; kind: PlanKind | ''; title: string; platforms: string[]; time: string; problems: string[]; duplicate?: boolean; /** what is typed in the table's platforms box */ pText?: string; /** full content, when a row came from the Claude paste tab */ content?: ContentPatch };
+
+// The list format, and a CSV template a user can open in Excel / Google Sheets.
+const LIST_FORMAT = 'Date | Type | Title | Platforms | Time';
+const CSV_TEMPLATE = `Date,Type,Title,Platforms,Time
+25 Oct,Reel,Diwali offer reel,"Instagram, Facebook",6 pm
+27 Oct,Post,Student result post,Instagram,
+28 Oct,Shoot,Classroom photo shoot,,11 am
+30 Oct,Meeting,Monthly review call,,4 pm`;
+
+/** Parse one CSV line, respecting "quoted, fields". */
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map((s) => s.trim());
+}
+
+/** Turn an uploaded CSV into the pipe-separated list the parser already reads. */
+function csvToPipeList(text: string): string {
+  const rows = text.split(/\r?\n/).filter((l) => l.trim()).map(parseCsvLine);
+  const start = rows.length && /^date$/i.test(rows[0][0] || '') ? 1 : 0; // skip a header row
+  return rows.slice(start).map((cells) => cells.join(' | ')).join('\n');
+}
+
+/** Download a string as a file (used for the CSV template). */
+function downloadText(name: string, content: string, type = 'text/csv;charset=utf-8') {
+  try {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+  } catch { /* ignore */ }
+}
 
 /* ------------------------------------------------------------- parsing */
 
@@ -249,6 +290,7 @@ export const BulkPlanModal: React.FC<{
   const [clientId, setClientId] = useState(client?.id || '');
   const [text, setText] = useState('');
   const [claudeText, setClaudeText] = useState('');
+  const [fileMsg, setFileMsg] = useState('');
   const [rows, setRows] = useState<Row[]>(() => Array.from({ length: 5 }, () => emptyRow()));
   // repeat pattern
   const [rKind, setRKind] = useState<PlanKind>('Post');
@@ -339,9 +381,10 @@ export const BulkPlanModal: React.FC<{
   const tabBtn = (t: Tab, icon: React.ReactNode, label: string) => (
     <button
       type="button"
-      onClick={() => setTab(t)}
-      className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold ${
-        tab === t ? 'bg-white dark:bg-slate-700 shadow text-text-heading dark:text-white' : 'text-text-muted'
+      onClick={() => { setTab(t); setFileMsg(''); }}
+      aria-pressed={tab === t}
+      className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition ${
+        tab === t ? 'bg-secondary-accent text-secondary-accent-text shadow ring-2 ring-secondary-accent/40' : 'text-text-muted hover:text-text-heading'
       }`}
     >
       {icon}
@@ -400,8 +443,42 @@ export const BulkPlanModal: React.FC<{
         {tab === 'paste' && (
           <div className="space-y-2">
             <p className="text-sm text-text-muted">
-              One item per line: <b className="text-text-base dark:text-slate-200">Date | Type | Title | Platforms | Time</b>. Platforms and time are optional. You can paste straight from Excel or Google Sheets.
+              One item per line: <b className="text-text-base dark:text-slate-200">{LIST_FORMAT}</b>. Platforms and time are optional. Upload a CSV / Excel sheet, or paste straight from Excel or Google Sheets.
             </p>
+
+            {/* Upload + format buttons */}
+            <div className="flex flex-wrap gap-2 text-xs">
+              <label className="px-3 py-1.5 rounded-lg bg-secondary-accent text-secondary-accent-text font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5" /> Upload CSV / Excel
+                <input
+                  type="file"
+                  accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    if (/\.xlsx?$/i.test(f.name)) { setFileMsg('Excel file: in Excel choose File → Save As → CSV, then upload that. (Or just copy the cells and paste below.)'); return; }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      const raw = String(reader.result || '');
+                      const asList = f.name.toLowerCase().endsWith('.csv') ? csvToPipeList(raw) : raw;
+                      setText(asList);
+                      setFileMsg(`Loaded "${f.name}". Check the preview below, then Add.`);
+                    };
+                    reader.readAsText(f);
+                  }}
+                />
+              </label>
+              <button type="button" onClick={() => downloadText('content-calendar-template.csv', CSV_TEMPLATE)} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold inline-flex items-center gap-1.5">
+                <Download className="w-3.5 h-3.5" /> Download Excel/CSV template
+              </button>
+              <button type="button" onClick={() => { navigator.clipboard?.writeText(CSV_TEMPLATE); setFileMsg('Format copied — paste it into Excel or Google Sheets, fill it, then upload the CSV.'); }} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold">
+                Copy format
+              </button>
+            </div>
+            {fileMsg && <p className="text-xs text-secondary-accent font-semibold">{fileMsg}</p>}
+
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -414,7 +491,7 @@ export const BulkPlanModal: React.FC<{
                 Fill an example
               </button>
               {text && (
-                <button type="button" onClick={() => setText('')} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold">
+                <button type="button" onClick={() => { setText(''); setFileMsg(''); }} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 font-semibold">
                   Clear
                 </button>
               )}
