@@ -56,6 +56,25 @@ const blank = (date: string): Draft => ({ date, time: '', kind: 'Post', title: '
 const niceDay = (key: string) =>
   new Date(`${key}T00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
+/** A reel script in "0–7 s: voice [On screen: text]" form → table rows.
+ *  Returns [] when the script isn't in that timecode form (then show it plainly). */
+type ScriptRow = { time: string; voice: string; screen: string };
+const parseScriptRows = (s: string): ScriptRow[] => {
+  const lines = (s || '').split(/\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const rows: ScriptRow[] = [];
+  for (const line of lines) {
+    const m = line.match(/^(\d+\s*[–—-]\s*\d+\s*s)\s*[:.]\s*(.*)$/i);
+    if (!m) return []; // not a timecode script — use the plain view
+    let rest = m[2];
+    let screen = '';
+    const on = rest.match(/\[on[\s-]*screen[:\-]?\s*([^\]]*)\]/i);
+    if (on) { screen = on[1].trim(); rest = rest.replace(on[0], '').trim(); }
+    rows.push({ time: m[1].replace(/\s+/g, ''), voice: rest, screen });
+  }
+  return rows;
+};
+
 export const ClientCalendarTab: React.FC<{
   client: Client;
   items: ClientPlanItem[];
@@ -547,48 +566,84 @@ export const ClientCalendarTab: React.FC<{
           </div>
         </Modal>
       )}
-      {scriptPopup && draft && (
-        <Modal isOpen onClose={() => setScriptPopup(false)} title="Script" size="2xl" overrideZIndex="z-[1100]">
-          <div className="space-y-4">
-            <div className="rounded-xl bg-white dark:bg-slate-900 border border-border-base dark:border-slate-700 shadow-sm p-6 sm:p-8 max-h-[70vh] overflow-y-auto">
-              <h3 className="text-lg font-bold text-text-heading dark:text-white">{draft.title || 'Untitled'}</h3>
-              <p className="text-xs text-text-muted mt-1">
-                {draft.kind}
-                {draft.date ? ` · ${new Date(`${draft.date}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
-                {draft.time ? ` · ${draft.time}` : ''}
-                {draft.platforms?.length ? ` · ${draft.platforms.join(', ')}` : ''}
-              </p>
-              <div className="mt-3 border-t border-border-base dark:border-slate-700" />
-              {draft.hook?.trim() && (
-                <div className="mt-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Hook</p>
-                  <p className="mt-1 text-sm font-semibold text-text-base dark:text-slate-100">{draft.hook}</p>
+      {scriptPopup && draft && (() => {
+        const rows = parseScriptRows(draft.script);
+        const meta = [
+          draft.kind,
+          draft.date ? new Date(`${draft.date}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + (draft.time ? ` · ${draft.time}` : '') : '',
+          draft.platforms?.length ? draft.platforms.join(' · ') : '',
+        ].filter(Boolean);
+        return (
+          <Modal isOpen onClose={() => setScriptPopup(false)} title="Script" size="2xl" overrideZIndex="z-[1100]">
+            <div className="space-y-4">
+              {/* Document "paper" */}
+              <div className="rounded-xl overflow-hidden border border-border-base dark:border-slate-700 shadow-sm max-h-[72vh] overflow-y-auto" style={{ backgroundColor: '#faf6ed', color: '#001d21' }}>
+                <div className="flex items-center justify-between px-5 py-3" style={{ backgroundColor: '#001d21' }}>
+                  <span className="text-sm font-semibold" style={{ color: '#faf6ed' }}>Script</span>
+                  <span className="text-[11px] font-semibold tracking-wide" style={{ color: '#fcb632' }}>{(client.companyName || client.name || '').toUpperCase()}</span>
                 </div>
-              )}
-              <div className="mt-4">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Script</p>
-                <div className="mt-1 whitespace-pre-wrap text-[15px] leading-8 text-text-base dark:text-slate-100">{draft.script}</div>
+                <div className="p-5 sm:p-6">
+                  <div className="text-lg font-extrabold leading-snug">{draft.title || 'Untitled'}</div>
+                  <div className="flex flex-wrap gap-1.5 mt-2.5">
+                    <span className="text-[11px] font-bold rounded-md px-2 py-0.5" style={{ backgroundColor: '#001d21', color: '#fcb632' }}>{draft.kind}</span>
+                    {meta.slice(1).map((m, i) => (
+                      <span key={i} className="text-[11px] font-semibold rounded-md px-2 py-0.5" style={{ backgroundColor: 'rgba(0,29,33,0.07)' }}>{m}</span>
+                    ))}
+                  </div>
+
+                  {draft.hook?.trim() && (
+                    <div className="mt-4 rounded-r-lg px-3.5 py-2.5" style={{ borderLeft: '3px solid #fcb632', backgroundColor: 'rgba(252,182,50,0.12)' }}>
+                      <div className="text-[10px] font-bold tracking-wider" style={{ color: '#8a6d1f' }}>HOOK (first 3 sec)</div>
+                      <div className="text-sm font-semibold mt-0.5">{draft.hook}</div>
+                    </div>
+                  )}
+
+                  <div className="text-[10px] font-bold tracking-wider mt-5 mb-2" style={{ color: '#6b7064' }}>SCRIPT</div>
+                  {rows.length > 0 ? (
+                    <div className="rounded-lg overflow-hidden" style={{ border: '1px solid #e2dcc9' }}>
+                      <div className="grid text-[10px] font-bold tracking-wide" style={{ gridTemplateColumns: '62px 1fr 150px', backgroundColor: '#001d21', color: '#cfe3e0' }}>
+                        <div className="px-2.5 py-2">TIME</div>
+                        <div className="px-2.5 py-2" style={{ borderLeft: '1px solid rgba(255,255,255,0.12)' }}>VOICE (kya bolna hai)</div>
+                        <div className="px-2.5 py-2" style={{ borderLeft: '1px solid rgba(255,255,255,0.12)' }}>ON SCREEN</div>
+                      </div>
+                      {rows.map((r, i) => (
+                        <div key={i} className="grid text-[12.5px] leading-normal" style={{ gridTemplateColumns: '62px 1fr 150px', backgroundColor: '#fff', borderTop: i ? '1px solid #eee' : 'none' }}>
+                          <div className="px-2.5 py-2.5 font-bold" style={{ color: '#0f6e56' }}>{r.time}</div>
+                          <div className="px-2.5 py-2.5" style={{ borderLeft: '1px solid #eee' }}>{r.voice}</div>
+                          <div className="px-2.5 py-2.5 italic" style={{ borderLeft: '1px solid #eee', color: '#5e5e5e' }}>{r.screen || '—'}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-lg px-4 py-3 whitespace-pre-wrap text-[14px] leading-7" style={{ backgroundColor: '#fff', border: '1px solid #e2dcc9' }}>{draft.script}</div>
+                  )}
+
+                  {(draft.caption?.trim() || draft.cta?.trim()) && (
+                    <div className="grid sm:grid-cols-2 gap-4 mt-5">
+                      {draft.caption?.trim() && (
+                        <div>
+                          <div className="text-[10px] font-bold tracking-wider" style={{ color: '#6b7064' }}>CAPTION</div>
+                          <div className="text-[12px] mt-1 whitespace-pre-wrap leading-5">{draft.caption}</div>
+                        </div>
+                      )}
+                      {draft.cta?.trim() && (
+                        <div>
+                          <div className="text-[10px] font-bold tracking-wider" style={{ color: '#6b7064' }}>CALL TO ACTION</div>
+                          <div className="text-[12px] font-semibold mt-1 leading-5">{draft.cta}</div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
-              {draft.caption?.trim() && (
-                <div className="mt-5">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Caption</p>
-                  <div className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text-base dark:text-slate-100">{draft.caption}</div>
-                </div>
-              )}
-              {draft.cta?.trim() && (
-                <div className="mt-5">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Call to action</p>
-                  <p className="mt-1 text-sm font-semibold text-text-base dark:text-slate-100">{draft.cta}</p>
-                </div>
-              )}
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => navigator.clipboard?.writeText(draft.script || '')} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold">Copy script</button>
+                <button type="button" onClick={() => setScriptPopup(false)} className="px-3 py-1.5 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold">Close</button>
+              </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => navigator.clipboard?.writeText(draft.script || '')} className="px-3 py-1.5 rounded-lg border border-border-base dark:border-slate-600 text-sm font-semibold">Copy script</button>
-              <button type="button" onClick={() => setScriptPopup(false)} className="px-3 py-1.5 rounded-lg bg-secondary-accent text-secondary-accent-text text-sm font-semibold">Close</button>
-            </div>
-          </div>
-        </Modal>
-      )}
+          </Modal>
+        );
+      })()}
     </div>
   );
 };
