@@ -68,6 +68,7 @@ export const ClientCalendarTab: React.FC<{
   });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scriptView, setScriptView] = useState(false);
   const todayKey = dayKey(new Date());
@@ -208,6 +209,15 @@ export const ClientCalendarTab: React.FC<{
           >
             <ListPlus className="w-4 h-4" /> Bulk add
           </button>
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setRemoveOpen(true)}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-rose-300 dark:border-rose-500/40 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 whitespace-nowrap"
+            >
+              <Trash2 className="w-4 h-4" /> Bulk remove
+            </button>
+          )}
           {wa && monthItems.length > 0 && (
             <a
               href={`https://wa.me/${wa}?text=${encodeURIComponent(planText)}`}
@@ -512,6 +522,36 @@ export const ClientCalendarTab: React.FC<{
           existing={items}
           onAdd={(list) => list.forEach(onSave)}
         />
+      )}
+      {removeOpen && (
+        <Modal isOpen onClose={() => setRemoveOpen(false)} title={`Bulk remove · ${client.companyName || client.name}`} size="md">
+          <div className="space-y-4">
+            <p className="text-sm text-text-muted">
+              Delete calendar posts so you can re-upload fresh. This <b className="text-rose-600">cannot be undone</b>. Pick what to remove:
+            </p>
+            <div className="grid gap-2">
+              <button
+                type="button"
+                disabled={monthItems.length === 0}
+                onClick={() => { if (window.confirm(`Remove all ${monthItems.length} posts in ${monthName}? This cannot be undone.`)) { monthItems.forEach((i) => onDelete(i.id)); setRemoveOpen(false); } }}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border-base dark:border-slate-600 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40"
+              >
+                <span className="text-sm font-semibold text-text-base dark:text-slate-200">Remove this month ({monthName})</span>
+                <span className="text-xs font-bold text-rose-600">{monthItems.length} posts</span>
+              </button>
+              <button
+                type="button"
+                disabled={items.length === 0}
+                onClick={() => { if (window.confirm(`Remove ALL ${items.length} posts for ${client.companyName || client.name} (every month)? This cannot be undone.`)) { items.forEach((i) => onDelete(i.id)); setRemoveOpen(false); } }}
+                className="flex items-center justify-between gap-3 rounded-xl border border-rose-300 dark:border-rose-500/40 px-4 py-3 text-left hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-40"
+              >
+                <span className="text-sm font-semibold text-rose-600">Remove everything (all months)</span>
+                <span className="text-xs font-bold text-rose-600">{items.length} posts</span>
+              </button>
+            </div>
+            <p className="text-xs text-text-muted">Tip: after removing, use <b>Bulk add → From Claude → Upload content CSV</b> to put the full posts back with their scripts.</p>
+          </div>
+        </Modal>
       )}
     </div>
   );
