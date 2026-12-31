@@ -3,7 +3,7 @@ import { Card } from '../../common/Card';
 import { Button } from '../../common/Button';
 import { Input, TextArea } from '../../common/Input';
 import { RoleDefinition, AppFeaturePermission, PermissionFlags, FeatureKey, PermissionAction } from '../../../types';
-import { ALL_APP_FEATURES_CONFIG, getDefaultRolePermissions } from '../../../constants';
+import { ALL_APP_FEATURES_CONFIG, getDefaultRolePermissions, ROLE_TEMPLATES, buildRolePermissions } from '../../../constants';
 
 interface AdminRoleManagementViewProps {
   roleDefinitions: RoleDefinition[];
@@ -81,6 +81,22 @@ export const AdminRoleManagementView: React.FC<AdminRoleManagementViewProps> = (
     alert(`Role "${newRole.name}" added successfully.`);
   };
   
+  // One-click add of a ready-made agency role (editable afterward like any role).
+  const addTemplateRole = (t: typeof ROLE_TEMPLATES[number]) => {
+    if (!canManageRoles) { alert("Permission denied."); return; }
+    const existing = roleDefinitions.find(r => r.name.toLowerCase() === t.name.toLowerCase());
+    if (existing) { setSelectedRoleIdForEditing(existing.id); return; }
+    const role: RoleDefinition = {
+      id: `role-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: t.name,
+      description: t.description,
+      permissions: buildRolePermissions(t.grants),
+      isSystemRole: false,
+    };
+    onSaveRoleDefinitions([...roleDefinitions, role]);
+    setSelectedRoleIdForEditing(role.id);
+  };
+
   const handlePermissionChange = (featureKey: FeatureKey, permissionAction: PermissionAction, value: boolean) => {
     if (!canManageRoles) { alert("Permission denied."); return; }
     const selectedRole = roleDefinitions.find(r => r.id === selectedRoleIdForEditing);
@@ -172,6 +188,29 @@ export const AdminRoleManagementView: React.FC<AdminRoleManagementViewProps> = (
                 disabled={!canManageRoles}
               />
               <Button onClick={handleAddNewRole} variant="primary" size="sm" className="w-full" leftIcon={<PlusIcon />} disabled={!canManageRoles}>Add New Role</Button>
+            </Card>
+          )}
+          {canManageRoles && (
+            <Card title="Ready-made roles" className="bg-bg-muted dark:bg-slate-800/50 border border-border-base dark:border-border-muted" contentClassName="p-3 space-y-2">
+              <p className="text-xs text-text-muted mb-1">One tap adds the role with its rights already set. You can edit the rights after.</p>
+              {ROLE_TEMPLATES.map((t) => {
+                const added = roleDefinitions.some(r => r.name.toLowerCase() === t.name.toLowerCase());
+                return (
+                  <div key={t.name} className="flex items-start justify-between gap-2 rounded-lg border border-border-base dark:border-border-muted bg-bg-base dark:bg-slate-700/40 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-text-base dark:text-text-base">{t.name}</p>
+                      <p className="text-[11px] text-text-muted leading-snug">{t.description}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => addTemplateRole(t)}
+                      className={`shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg ${added ? 'bg-slate-100 dark:bg-slate-700 text-text-muted' : 'bg-secondary-accent text-secondary-accent-text'}`}
+                    >
+                      {added ? 'Open' : '+ Add'}
+                    </button>
+                  </div>
+                );
+              })}
             </Card>
           )}
           <Card title="Existing Roles" className="bg-bg-muted dark:bg-slate-800/50 border border-border-base dark:border-border-muted" contentClassName="p-0">

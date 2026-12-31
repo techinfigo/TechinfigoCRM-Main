@@ -318,8 +318,125 @@ export const getDefaultRolePermissions = (): AppFeaturePermission[] => {
             currentPermissions.canDeleteOwnTime = true;
         }
         if (feature.featureKey === 'adminPanel') {
-            currentPermissions.canView = false; 
+            currentPermissions.canView = false;
         }
         return { ...feature, currentPermissions };
     });
 };
+
+/**
+ * Ready-made agency roles with sensible rights already set. Picking one in
+ * Roles & Permissions creates a normal, fully-editable role. Rights that a
+ * feature doesn't actually offer are ignored, so these lists are safe.
+ */
+type Grants = Partial<Record<FeatureKey, PermissionAction[]>>;
+
+// Every team member gets these basics (their profile, notifications, own leave,
+// own time tracking, mark attendance, see the dashboard).
+const BASE_GRANTS: Grants = {
+  dashboard: ['canView'],
+  userProfile: ['canView', 'canUpdateProfile'],
+  notifications: ['canViewNotifications'],
+  leaves: ['canViewOwnLeave', 'canRequestLeave', 'canCancelOwnLeave'],
+  timeTracking: ['canLogTime', 'canViewOwnTime', 'canEditOwnTime', 'canDeleteOwnTime'],
+  hrModule: ['canMarkAttendance'],
+};
+
+/** Build a full permission set from a compact grant list (+ the basics above). */
+export const buildRolePermissions = (grants: Grants): AppFeaturePermission[] => {
+  const merged: Partial<Record<FeatureKey, Set<PermissionAction>>> = {};
+  const add = (g: Grants) => (Object.keys(g) as FeatureKey[]).forEach((k) => {
+    const set = merged[k] || (merged[k] = new Set<PermissionAction>());
+    (g[k] || []).forEach((a) => set.add(a));
+  });
+  add(BASE_GRANTS);
+  add(grants);
+  return ALL_APP_FEATURES_CONFIG.map((feature) => {
+    const want = merged[feature.featureKey];
+    const currentPermissions = feature.availablePermissions.reduce((acc, perm) => {
+      acc[perm.action] = !!want?.has(perm.action as PermissionAction);
+      return acc;
+    }, {} as PermissionFlags);
+    return { ...feature, currentPermissions };
+  });
+};
+
+export const ROLE_TEMPLATES: { name: string; description: string; grants: Grants }[] = [
+  {
+    name: 'Account Manager',
+    description: 'Handles clients, leads and projects end to end; assigns work to the team.',
+    grants: {
+      clients: ['canView', 'canCreate', 'canEdit'],
+      leads: ['canView', 'canCreate', 'canEdit', 'canUpdateStatus', 'canConvert', 'canAssignTeam'],
+      projects: ['canView', 'canCreate', 'canEdit', 'canAssignTeam'],
+      projectTasks: ['canEdit', 'canMarkComplete', 'canAssignSelf', 'canAssignOthers'],
+      tasks: ['canView'], calendar: ['canView', 'canCreate', 'canEdit'],
+      campaigns: ['canView'], communication: ['canView', 'canSend', 'canManageDrafts'],
+      invoices: ['canView'], marketingAudits: ['canView'], auditDetail: ['canViewAuditReport'],
+      finance: ['canView'],
+    },
+  },
+  {
+    name: 'Social Media Manager',
+    description: 'Plans and runs the content calendar, posts and engagement.',
+    grants: {
+      clients: ['canView'], projects: ['canView'],
+      projectTasks: ['canEdit', 'canMarkComplete', 'canAssignSelf'],
+      tasks: ['canView'], calendar: ['canView', 'canCreate', 'canEdit', 'canManageRecurring'],
+      campaigns: ['canView'], communication: ['canView', 'canSend'],
+    },
+  },
+  {
+    name: 'Ads Manager (Meta / Google)',
+    description: 'Runs paid campaigns, tracking and reporting for clients.',
+    grants: {
+      clients: ['canView'], projects: ['canView'],
+      projectTasks: ['canEdit', 'canMarkComplete', 'canAssignSelf'],
+      tasks: ['canView'], campaigns: ['canView'],
+      marketingAudits: ['canView'], leadAudit: ['canConductAudit', 'canViewAuditReport'],
+      integrations: ['canView'],
+    },
+  },
+  {
+    name: 'SEO Executive',
+    description: 'On-page, GMB and website SEO work and monthly reports.',
+    grants: {
+      clients: ['canView'], projects: ['canView'],
+      projectTasks: ['canEdit', 'canMarkComplete', 'canAssignSelf'],
+      tasks: ['canView'], calendar: ['canView'], integrations: ['canView'],
+    },
+  },
+  {
+    name: 'Website Developer',
+    description: 'Builds client websites and landing pages.',
+    grants: {
+      clients: ['canView'], projects: ['canView'],
+      projectTasks: ['canEdit', 'canMarkComplete', 'canAssignSelf'],
+      tasks: ['canView'], integrations: ['canView'],
+    },
+  },
+  {
+    name: 'Graphic Designer',
+    description: 'Designs posts, creatives and branding; sees the content calendar.',
+    grants: {
+      projects: ['canView'], projectTasks: ['canEdit', 'canMarkComplete', 'canAssignSelf'],
+      tasks: ['canView'], calendar: ['canView'],
+    },
+  },
+  {
+    name: 'Video Editor',
+    description: 'Edits reels and videos from the shoot to final cut.',
+    grants: {
+      projects: ['canView'], projectTasks: ['canEdit', 'canMarkComplete', 'canAssignSelf'],
+      tasks: ['canView'], calendar: ['canView'],
+    },
+  },
+  {
+    name: 'Intern',
+    description: 'Does assigned tasks only; minimal access.',
+    grants: {
+      projects: ['canView'], projectTasks: ['canEdit', 'canMarkComplete', 'canAssignSelf'],
+      tasks: ['canView'],
+    },
+  },
+];
