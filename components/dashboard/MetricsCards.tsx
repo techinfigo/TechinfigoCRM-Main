@@ -65,7 +65,6 @@ const MetricCard: React.FC<MetricCardProps> = ({ title, value, icon: Icon, chang
                 </div>
             )}
             {description && <p className="text-xs text-text-muted dark:slate-500 mt-1">{description}</p>}
-            {onClick && <p className="text-[11px] font-semibold text-secondary-accent-text dark:text-secondary-accent mt-1.5">Tap to see breakdown →</p>}
         </div>
     );
 };
