@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDismiss } from '../../hooks/useDismiss';
 import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
-import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, setPortalRolePerms, setPortalRoleStages, setPortalFieldMap, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
+import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, setPortalRolePerms, setPortalRoleStages, setPortalFieldMap, emptyPortalTrash, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
+import { ClientPortalTab } from '../clients/ClientPortalTab';
 import { leadPowersEnabled, templateAwareFieldsEnabled } from '../../phase2Flags';
 
 /**
@@ -349,7 +350,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
           ) : screen === 'reports' ? (
             <ReportsScreen metrics={m} businessType={businessType} custWord={custWord} clientName={client.name} clientLeads={clientLeads} tagDefs={client.interestTagDefs || []} />
           ) : screen === 'settings' ? (
-            <SettingsScreen client={client} businessType={businessType} stageV2={!!extras?.stageV2} membersCount={(extras?.members || []).length} customersCount={(extras?.customers || []).length} custWord={custWord} onSync={() => onSyncClient(client.id)} clientLeads={clientLeads} onUpdateClient={onUpdateClient} />
+            <SettingsScreen client={client} businessType={businessType} stageV2={!!extras?.stageV2} membersCount={(extras?.members || []).length} customersCount={(extras?.customers || []).length} custWord={custWord} onSync={() => onSyncClient(client.id)} clientLeads={clientLeads} onUpdateClient={onUpdateClient} trashedCount={extras?.trashedCount || 0} onReloadExtras={() => getClientExtras(client.id).then(setExtras).catch(() => {})} />
           ) : screen !== 'dashboard' ? (
             <ComingSoon label={menu.find((x) => x.id === screen)?.label || ''} client={client.name} />
           ) : (
@@ -1189,11 +1190,19 @@ const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord
 };
 
 // ---------------- Settings screen (read-only client overview + sync) ----------------
-const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: boolean; membersCount: number; customersCount: number; custWord: string; onSync: () => void; clientLeads?: Lead[]; onUpdateClient?: (client: Client) => void }> = ({ client, businessType, stageV2, membersCount, customersCount, custWord, onSync, clientLeads = [], onUpdateClient }) => {
+const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: boolean; membersCount: number; customersCount: number; custWord: string; onSync: () => void; clientLeads?: Lead[]; onUpdateClient?: (client: Client) => void; trashedCount?: number; onReloadExtras?: () => void }> = ({ client, businessType, stageV2, membersCount, customersCount, custWord, onSync, clientLeads = [], onUpdateClient, trashedCount = 0, onReloadExtras }) => {
   const [syncing, setSyncing] = useState(false);
   const [synced, setSynced] = useState(false);
-  const features = client.portal?.features || [];
+  const [emptying, setEmptying] = useState(false);
+  const [trashMsg, setTrashMsg] = useState<string | null>(null);
   const doSync = () => { setSyncing(true); onSync(); setTimeout(() => { setSyncing(false); setSynced(true); setTimeout(() => setSynced(false), 2500); }, 900); };
+  const doEmptyTrash = async () => {
+    if (!window.confirm(`Permanently delete ${trashedCount} lead${trashedCount === 1 ? '' : 's'} from ${client.name}'s portal Trash? This cannot be undone. (Your agency CRM keeps its own copy.)`)) return;
+    setEmptying(true); setTrashMsg(null);
+    try { const r = await emptyPortalTrash(client.id); setTrashMsg(`Emptied — ${r.emptied} removed.`); onReloadExtras?.(); }
+    catch { setTrashMsg('Could not empty Trash.'); }
+    setEmptying(false);
+  };
 
   const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div className="flex items-center justify-between gap-3 py-3 border-b border-black/5 dark:border-white/5 last:border-0">
@@ -1219,15 +1228,21 @@ const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: 
         </div>
       </div>
 
+      {/* Full portal control lives here in the Client CRM: on/off, features, team members and seat limit. */}
+      {onUpdateClient && <ClientPortalTab client={client} plans={[]} onUpdateClient={onUpdateClient} onSyncNow={onSync} />}
+
+      {/* Empty Trash — super-admin (agency) only. */}
       <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-5">
-        <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">Features turned on</p>
-        {features.length === 0 ? (
-          <p className="text-sm text-[#5b7175] dark:text-slate-500">No extra features turned on yet.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {features.map((f) => <span key={f} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#fcb632]/15 text-[#8a6410] dark:text-[#fcb632]">{f}</span>)}
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-[#001d21] dark:text-[#faf6ed] flex items-center gap-1.5"><Trash2 className="w-4 h-4" /> Portal Trash</p>
+            <p className="text-[11px] text-[#5b7175] dark:text-slate-400">{trashedCount > 0 ? `${trashedCount} deleted lead${trashedCount === 1 ? '' : 's'} in this client's Trash.` : 'Trash is empty.'} Clients can delete and restore; only you can empty it for good. Your agency CRM keeps its own copy.</p>
+            {trashMsg && <p className="text-[11px] font-bold text-emerald-600 mt-1">{trashMsg}</p>}
           </div>
-        )}
+          <button onClick={doEmptyTrash} disabled={emptying || trashedCount === 0} className="shrink-0 inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg bg-rose-600 text-white disabled:opacity-40">
+            {emptying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Empty Trash
+          </button>
+        </div>
       </div>
 
       {onUpdateClient && <InterestTagManager client={client} businessType={businessType} clientLeads={clientLeads} onUpdateClient={onUpdateClient} />}
@@ -1242,7 +1257,6 @@ const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: 
         </button>
       </div>
 
-      <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center">To change the business type, stages, team or features, open this client&rsquo;s <b>Client CRM</b> tab in the main CRM.</p>
     </div>
   );
 };

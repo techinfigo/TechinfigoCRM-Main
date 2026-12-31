@@ -92,8 +92,11 @@ export const sendTestEmail = (to: string) => call<{ ok: true }>({ action: 'testE
 
 /** Phase 4: a client's portal-only data (Customers + team) for the Clients workspace. */
 export type ClientCustomer = { id: string; leadId: string; name: string; phone: string; total: number; repeat?: boolean; purchases: { amount: number; date: string; item?: string }[] };
-export type ClientExtras = { ok: boolean; businessType: string; stageV2: boolean; customers: ClientCustomer[]; members: { name: string; phone: string; role: string }[]; fieldMap?: Record<string, string> };
+export type ClientExtras = { ok: boolean; businessType: string; stageV2: boolean; customers: ClientCustomer[]; members: { name: string; phone: string; role: string }[]; fieldMap?: Record<string, string>; trashedCount?: number };
 export const getClientExtras = (clientId: string) => call<ClientExtras>({ action: 'clientExtras', clientId });
+
+/** Super-admin only: permanently empty a client portal's Trash (agency CRM keeps its copy). */
+export const emptyPortalTrash = (clientId: string) => call<{ ok: true; emptied: number }>({ action: 'emptyTrash', clientId });
 /** Form mapping: save a client's per-form field override (their field → our field). */
 export const setPortalFieldMap = (clientId: string, fieldMap: Record<string, string>) => call<{ ok: true }>({ action: 'fieldMap', clientId, fieldMap });
 /** Phase 4 (b): super-admin moves a client lead's stage from the Clients workspace. */
