@@ -43,6 +43,7 @@ type Draft = {
   status: PlanStatus;
   notes: string;
   previewUrl: string;
+  postUrl: string;
   hook: string;
   script: string;
   caption: string;
@@ -51,7 +52,7 @@ type Draft = {
   changeRequested?: boolean;
 };
 
-const blank = (date: string): Draft => ({ date, time: '', kind: 'Post', title: '', platforms: ['Instagram'], status: 'Idea', notes: '', previewUrl: '', hook: '', script: '', caption: '', cta: '' });
+const blank = (date: string): Draft => ({ date, time: '', kind: 'Post', title: '', platforms: ['Instagram'], status: 'Idea', notes: '', previewUrl: '', postUrl: '', hook: '', script: '', caption: '', cta: '' });
 
 const niceDay = (key: string) =>
   new Date(`${key}T00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -165,7 +166,7 @@ export const ClientCalendarTab: React.FC<{
   const openEdit = (i: ClientPlanItem) => {
     setError(null);
     setScriptPopup(false);
-    setDraft({ id: i.id, date: i.date, time: i.time || '', kind: i.kind, title: i.title, platforms: i.platforms || [], status: i.status, notes: i.notes || '', previewUrl: i.previewUrl || '', hook: i.hook || '', script: i.script || '', caption: i.caption || '', cta: i.cta || '', clientComment: i.clientComment, changeRequested: i.changeRequested });
+    setDraft({ id: i.id, date: i.date, time: i.time || '', kind: i.kind, title: i.title, platforms: i.platforms || [], status: i.status, notes: i.notes || '', previewUrl: i.previewUrl || '', postUrl: i.postUrl || '', hook: i.hook || '', script: i.script || '', caption: i.caption || '', cta: i.cta || '', clientComment: i.clientComment, changeRequested: i.changeRequested });
   };
 
   const save = (e?: React.FormEvent) => {
@@ -176,6 +177,10 @@ export const ClientCalendarTab: React.FC<{
     const now = new Date().toISOString();
     const existing = draft.id ? items.find((i) => i.id === draft.id) : undefined;
     const flow = statusFlow(draft.kind);
+    const normUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : `https://${u}`);
+    const postLink = isContent(draft.kind) && draft.postUrl.trim() ? normUrl(draft.postUrl.trim()) : '';
+    // A live post link means it's posted → status Done ("Posted").
+    const effStatus: PlanStatus = postLink ? 'Done' : flow.includes(draft.status) ? draft.status : 'Idea';
     onSave({
       id: draft.id || `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       clientId: client.id,
@@ -184,13 +189,14 @@ export const ClientCalendarTab: React.FC<{
       kind: draft.kind,
       title: draft.title.trim(),
       platforms: isContent(draft.kind) ? draft.platforms : [],
-      status: flow.includes(draft.status) ? draft.status : 'Idea',
+      status: effStatus,
       notes: draft.notes.trim() || undefined,
       ...(draft.hook.trim() ? { hook: draft.hook.trim() } : {}),
       ...(draft.script.trim() ? { script: draft.script.trim() } : {}),
       ...(draft.caption.trim() ? { caption: draft.caption.trim() } : {}),
       ...(draft.cta.trim() ? { cta: draft.cta.trim() } : {}),
-      ...(isContent(draft.kind) && draft.previewUrl.trim() ? { previewUrl: /^https?:\/\//i.test(draft.previewUrl.trim()) ? draft.previewUrl.trim() : `https://${draft.previewUrl.trim()}` } : {}),
+      ...(isContent(draft.kind) && draft.previewUrl.trim() ? { previewUrl: normUrl(draft.previewUrl.trim()) } : {}),
+      ...(postLink ? { postUrl: postLink } : {}),
       // A new design link means the asked-for change has been made.
       ...(draft.changeRequested && (draft.previewUrl.trim() || '') === (existing?.previewUrl || '') ? { changeRequested: true } : {}),
       ...(draft.clientComment ? { clientComment: draft.clientComment } : {}),
@@ -363,6 +369,11 @@ export const ClientCalendarTab: React.FC<{
                     </p>
                     {i.changeRequested && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 truncate">✏️ Client: “{i.clientComment}”</p>}
                   </button>
+                  {i.postUrl && (
+                    <a href={i.postUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="View the live post" className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+                      <Eye className="w-3.5 h-3.5" /> Post
+                    </a>
+                  )}
                   <button
                     type="button"
                     onClick={() => advance(i)}
@@ -612,6 +623,13 @@ export const ClientCalendarTab: React.FC<{
                 <label className="block space-y-1 text-xs font-semibold text-text-muted">
                   Design preview link (Canva / Drive) · client approves it in their portal
                   <input className={input} value={draft.previewUrl} onChange={(e) => setDraft({ ...draft, previewUrl: e.target.value })} placeholder="https://www.canva.com/design/…" inputMode="url" />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold text-text-muted">
+                  Post link (after it goes live) · marks it Posted
+                  <input className={input} value={draft.postUrl} onChange={(e) => setDraft({ ...draft, postUrl: e.target.value })} placeholder="https://www.instagram.com/p/…" inputMode="url" />
+                  {draft.postUrl.trim() && draft.status !== 'Done' && (
+                    <span className="block text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Saving will mark this Posted ✓</span>
+                  )}
                 </label>
                 {draft.clientComment && (
                   <div className={`rounded-lg p-3 text-sm ${draft.changeRequested ? 'bg-amber-50 border border-amber-300 dark:bg-amber-400/10' : 'bg-slate-50 dark:bg-slate-800 border border-border-base dark:border-slate-700'}`}>
