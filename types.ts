@@ -228,6 +228,8 @@ export interface ClientPlanItem {
     status: PlanStatus;
     /** Canva / Drive link the client sees in their portal to approve. */
     previewUrl?: string;
+    /** Link to the live post after it is published (Instagram / YouTube / FB). Setting it marks the item Posted. */
+    postUrl?: string;
     /** Client's note from the portal (approval comment or change request). */
     clientComment?: string;
     /** Client asked for a change in the portal and it is not done yet. */
