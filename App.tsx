@@ -91,7 +91,7 @@ import { ToolsView } from "./components/views/ToolsView";
 import { ClientFormModal } from "./components/modals/ClientFormModal";
 import { ProjectFormModal } from "./components/modals/ProjectFormModal";
 import { StartProjectPrompt } from "./components/projects/StartProjectPrompt";
-import { buildTemplateWork, buildSocialPlans, templateByKey, monthKey, monthLabel, addDays, type TemplateKey } from "./components/projects/projectTemplates";
+import { buildTemplateWork, buildSocialPlans, templateByKey, templateForService, monthKey, monthLabel, addDays, type TemplateKey } from "./components/projects/projectTemplates";
 import { LeadFormModal } from "./components/modals/LeadFormModal";
 import { InvoiceFormModal } from "./components/modals/InvoiceFormModal";
 import { ExpenseFormModal } from "./components/modals/ExpenseFormModal";
@@ -3509,6 +3509,16 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                 description: `${newClient.agreedServices.length} service${newClient.agreedServices.length > 1 ? "s" : ""} with prices from ${fromProposal.design.number}.`,
               });
             }
+            // No proposal? Turn the services picked in the wizard into agreed
+            // services so the workflow, projects and Active status all work.
+            if (!newClient.agreedServices?.length) {
+              const picked: string[] = customAttributes?.serviceInterest || [];
+              newClient.agreedServices = picked.map((name, i) => {
+                const key = templateForService({ id: "", name, cost: 0, billingType: "Monthly" });
+                const oneTime = templateByKey(key).billing === "Fixed";
+                return { id: `svc-${Date.now()}-${i}`, name, cost: 0, billingType: oneTime ? "One-Time" : "Monthly" };
+              });
+            }
             handleSaveClient(newClient);
             setLeads(
               leads.map((lead) =>
@@ -3524,6 +3534,10 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
               setSelectedLead((prev) =>
                 prev ? { ...prev, status: "Converted" } : null,
               );
+            // Right after converting, offer to start a project for each service.
+            if (newClient.agreedServices?.length) {
+              maybeOfferProject(newClient.id, "Client is on board.", newClient);
+            }
           }}
           onUpdateStatus={(leadId, status) => {
             const lead = leads.find((l) => l.id === leadId);
