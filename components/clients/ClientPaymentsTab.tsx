@@ -3,6 +3,15 @@ import { Plus, Trash2, MessageCircle, Wallet, Briefcase, FileText, Check, Histor
 import type { Client, Invoice, Payment, PaymentMethod, ServiceBillingType, BillReminder } from '../../types';
 import { clientAccount, inrFull } from '../../selectors/money';
 import { getDocumentType } from '../../selectors/clientBilling';
+import { paymentMonthOptions } from '../modals/PaymentFormModal';
+
+/** "2025-12" → "Dec 2025". Returns '' for empty/unknown. */
+const monthLabel = (ym?: string): string => {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return '';
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1, 1);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+};
 
 const endOfMonthISO = () => {
   const d = new Date();
@@ -31,7 +40,7 @@ export const ClientPaymentsTab: React.FC<{
   client: Client;
   invoices: Invoice[];
   payments: Payment[];
-  onAddPayment: (clientId: string, data: { amount: number; date: string; method: PaymentMethod; notes?: string }) => void;
+  onAddPayment: (clientId: string, data: { amount: number; date: string; method: PaymentMethod; notes?: string; forMonth?: string; forService?: string }) => void;
   onDeletePayment: (paymentId: string) => void;
   onOpenInvoice?: (invoice: Invoice) => void;
   // H2/H3: start a new service (creates a "Bill to make" reminder) and act on reminders.
@@ -56,15 +65,18 @@ export const ClientPaymentsTab: React.FC<{
         sub: [e.by ? `by ${e.by}` : '', e.note ? `"${e.note}"` : ''].filter(Boolean).join(' · ') || undefined,
       });
     });
+    const pm = new Map(payments.map((p) => [p.id, p]));
     acc.ledger.forEach((r) => {
       if (r.kind === 'invoice') {
         rows.push({ at: r.date, tone: 'bill', title: `${r.label} · ${inrFull(r.billed)}`, sub: undefined });
       } else {
-        rows.push({ at: r.date, tone: 'pay', title: `Payment · ${inrFull(r.received)}`, sub: [r.method, r.label !== 'Payment' ? r.label : ''].filter(Boolean).join(' · ') || undefined, amount: r.received, method: r.method, forLabel: r.label !== 'Payment' ? r.label : undefined });
+        const p = r.paymentId ? pm.get(r.paymentId) : undefined;
+        const tag = [p?.forService, monthLabel(p?.forMonth)].filter(Boolean).join(' · ');
+        rows.push({ at: r.date, tone: 'pay', title: `Payment · ${inrFull(r.received)}`, sub: [r.method, tag, r.label !== 'Payment' ? r.label : ''].filter(Boolean).join(' · ') || undefined, amount: r.received, method: r.method, forLabel: tag || (r.label !== 'Payment' ? r.label : undefined) });
       }
     });
     return rows.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
-  }, [client.billingHistory, acc.ledger]);
+  }, [client.billingHistory, acc.ledger, payments]);
 
   const services = (client.agreedServices || []);
   const todayK = todayISO();
@@ -76,17 +88,24 @@ export const ClientPaymentsTab: React.FC<{
   const [date, setDate] = useState(todayISO());
   const [method, setMethod] = useState<PaymentMethod>(defaultMethod);
   const [notes, setNotes] = useState('');
+  const [forService, setForService] = useState('');
+  const [forMonth, setForMonth] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const monthOptions = paymentMonthOptions();
+  const serviceOptions = Array.from(new Set((client.agreedServices || []).map((s) => s.name).filter(Boolean)));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const n = Number(amount);
     if (!n || n <= 0) return setError('Enter the amount received.');
     if (!date) return setError('Pick the date.');
-    onAddPayment(client.id, { amount: n, date, method, notes: notes.trim() || undefined });
+    onAddPayment(client.id, { amount: n, date, method, notes: notes.trim() || undefined, forMonth: forMonth || undefined, forService: forService.trim() || undefined });
     setAmount('');
     setNotes('');
     setDate(todayISO());
+    setForService('');
+    setForMonth('');
     setError(null);
     setOpen(false);
   };
@@ -115,6 +134,12 @@ export const ClientPaymentsTab: React.FC<{
   const todayKey = todayISO();
 
   const invoiceById = new Map(invoices.map((i) => [i.id, i]));
+  const payById = new Map(payments.map((p) => [p.id, p]));
+  // "Social Media · Dec 2025" style tag for a payment, or '' if nothing set.
+  const forTag = (p?: Payment): string => {
+    if (!p) return '';
+    return [p.forService, monthLabel(p.forMonth)].filter(Boolean).join(' · ');
+  };
   const phone = (client.phone || '').replace(/\D/g, '');
   const wa = phone.length === 10 ? `91${phone}` : phone;
   const statement = [
@@ -242,6 +267,20 @@ export const ClientPaymentsTab: React.FC<{
               </select>
             </label>
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="space-y-1 text-xs font-semibold text-text-muted">
+              For project / service <span className="font-normal text-text-muted/70">(optional)</span>
+              <input className={input} value={forService} onChange={(e) => setForService(e.target.value)} list="pay-service-opts" placeholder="e.g. Meta Ads, GMB SEO, Website" />
+              <datalist id="pay-service-opts">{serviceOptions.map((s) => <option key={s} value={s} />)}</datalist>
+            </label>
+            <label className="space-y-1 text-xs font-semibold text-text-muted">
+              Which month's cycle <span className="font-normal text-text-muted/70">(optional)</span>
+              <select className={input} value={forMonth} onChange={(e) => setForMonth(e.target.value)}>
+                <option value="">— Not set —</option>
+                {monthOptions.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </label>
+          </div>
           <label className="block space-y-1 text-xs font-semibold text-text-muted">
             Note (optional)
             <input className={input} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. 2nd part for website, UTR 4521…" />
@@ -343,6 +382,11 @@ export const ClientPaymentsTab: React.FC<{
                         <span className={`font-semibold ${r.kind === 'invoice' ? 'text-text-heading dark:text-white' : 'text-emerald-700 dark:text-emerald-400'}`}>{r.label}</span>
                       )}
                       {r.method && r.kind !== 'invoice' && <span className="ml-2 text-xs text-text-muted">{r.method}</span>}
+                      {r.kind !== 'invoice' && r.paymentId && forTag(payById.get(r.paymentId)) && (
+                        <span className="ml-2 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-secondary-accent/15 text-secondary-accent-text dark:text-secondary-accent border border-secondary-accent/30">
+                          {forTag(payById.get(r.paymentId))}
+                        </span>
+                      )}
                       {/* Phones: amounts under the label */}
                       <span className="sm:hidden block text-xs mt-0.5">
                         {r.billed > 0 ? <span className="text-text-base dark:text-slate-200">Billed {inrFull(r.billed)}</span> : <span className="text-emerald-600">Received {inrFull(r.received)}</span>}

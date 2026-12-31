@@ -640,6 +640,10 @@ export interface Payment {
     paymentDate: string; // ISO
     paymentMethod: PaymentMethod;
     notes?: string;
+    /** Which month's cycle this payment is for, as YYYY-MM (e.g. "2025-12"). Optional. */
+    forMonth?: string;
+    /** Which project / service / package this payment is for (name). Optional. */
+    forService?: string;
 }
 
 // --- Marketing Audits (Old & New) ---

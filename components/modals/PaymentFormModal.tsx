@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Input, TextArea } from '../common/Input';
-import { Invoice, Payment, PaymentMethod, AppSettings, calculateInvoiceGrandTotal } from '../../types';
+import { Invoice, Payment, PaymentMethod, AppSettings, Client, calculateInvoiceGrandTotal } from '../../types';
 
 export interface PaymentFormData {
   invoiceId: string;
@@ -11,6 +11,8 @@ export interface PaymentFormData {
   paymentDate: string;
   paymentMethod: PaymentMethod;
   notes?: string;
+  forMonth?: string;
+  forService?: string;
 }
 
 interface PaymentFormModalProps {
@@ -18,6 +20,7 @@ interface PaymentFormModalProps {
   onClose: () => void;
   onSave: (paymentData: PaymentFormData) => void;
   invoices: Invoice[];
+  clients?: Client[];
   appSettings: AppSettings;
   onSetDirty: (isDirty: boolean) => void;
   prefillInvoiceId?: string;
@@ -26,16 +29,31 @@ interface PaymentFormModalProps {
 
 const paymentMethods: PaymentMethod[] = ['UPI', 'Cash', 'Bank Transfer', 'Cheque', 'Credit Card', 'Other'];
 
+/** Month options for a payment's cycle: last 10 months + next month, newest first. */
+export const paymentMonthOptions = (): { value: string; label: string }[] => {
+  const out: { value: string; label: string }[] = [];
+  const now = new Date();
+  for (let i = -1; i <= 10; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+    out.push({ value, label });
+  }
+  return out;
+};
+
 const initialFormData: PaymentFormData = {
   invoiceId: '',
   amount: '',
   paymentDate: new Date().toISOString().split('T')[0],
   paymentMethod: 'Bank Transfer',
   notes: '',
+  forMonth: '',
+  forService: '',
 };
 
 export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
-  isOpen, onClose, onSave, invoices, appSettings, onSetDirty, prefillInvoiceId, payment
+  isOpen, onClose, onSave, invoices, clients, appSettings, onSetDirty, prefillInvoiceId, payment
 }) => {
   const [formData, setFormData] = useState<PaymentFormData>(initialFormData);
   const [errors, setErrors] = useState<Partial<PaymentFormData>>({});
@@ -54,6 +72,8 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
           paymentDate: (payment.paymentDate ?? '').split('T')[0],
           paymentMethod: payment.paymentMethod ?? 'Bank Transfer',
           notes: payment.notes ?? '',
+          forMonth: payment.forMonth ?? '',
+          forService: payment.forService ?? '',
         };
       } else { // Creating new payment
         initialState = {
@@ -62,6 +82,8 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
           paymentDate: new Date().toISOString().split('T')[0],
           paymentMethod: 'Bank Transfer',
           notes: '',
+          forMonth: '',
+          forService: '',
         };
       }
       
@@ -120,6 +142,9 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
   
   const selectedInvoice = invoices.find(inv => inv.id === formData.invoiceId);
   const displayCurrency = selectedInvoice?.currency || appSettings.defaultCurrency || 'INR';
+  const selectedClient = clients?.find(c => c.id === selectedInvoice?.clientId);
+  const serviceOptions = Array.from(new Set((selectedClient?.agreedServices || []).map(s => s.name).filter(Boolean)));
+  const monthOptions = paymentMonthOptions();
 
   return (
     <Modal
@@ -199,7 +224,38 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
             </select>
         </div>
 
-        <TextArea 
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="forService" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">For project / service <span className="text-slate-400 font-normal">(optional)</span></label>
+            <input
+              id="forService"
+              name="forService"
+              list="payment-service-options"
+              value={formData.forService || ''}
+              onChange={handleChange}
+              className={selectBaseClass}
+              placeholder="e.g. Social Media, Website, Ads"
+            />
+            <datalist id="payment-service-options">
+              {serviceOptions.map(s => <option key={s} value={s} />)}
+            </datalist>
+          </div>
+          <div>
+            <label htmlFor="forMonth" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Which month's cycle <span className="text-slate-400 font-normal">(optional)</span></label>
+            <select
+              id="forMonth"
+              name="forMonth"
+              value={formData.forMonth || ''}
+              onChange={handleChange}
+              className={selectBaseClass}
+            >
+              <option value="">— Not set —</option>
+              {monthOptions.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <TextArea
             label="Notes (Optional)"
             id="notes"
             name="notes"
