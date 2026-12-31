@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Lead, LeadStatus, leadStatuses, OnboardingInterestLevel, onboardingInterestLevels, CustomField, TeamMember, LeadType, leadTypes, Client } from '../../types';
+import { Lead, LeadStatus, leadStatuses, OnboardingInterestLevel, onboardingInterestLevels, CustomField, TeamMember, LeadType, Client } from '../../types';
 import { Select } from '../common/Select';
 import { SidePanel } from '../common/SidePanel';
 import { Button } from '../common/Button';
@@ -102,7 +102,7 @@ const revenueBands = [
 ];
 
 const initialFormData: LeadFormData = {
-  leadType: 'D2C',
+  leadType: 'General',
   name: '',
   companyName: '',
   clientId: '',
@@ -154,7 +154,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ isOpen, onClose, o
       let currentInitialState: LeadFormData;
       if (lead) {
         currentInitialState = {
-          leadType: lead.leadType || 'D2C',
+          leadType: lead.leadType || 'General',
           name: lead.name,
           companyName: lead.companyName || '',
           clientId: lead.clientId || '',
@@ -319,27 +319,6 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ isOpen, onClose, o
     >
       <form onSubmit={handleSubmit} className="space-y-4 pb-2">
 
-        {/* Lead Type selector — drives which qualification fields are shown */}
-        <div>
-          <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-wide">Lead Type</label>
-          <div className="grid grid-cols-2 gap-3">
-            {leadTypes.map(lt => (
-              <button
-                type="button"
-                key={lt}
-                onClick={() => handleSelectChange('leadType', lt)}
-                className={`p-3 rounded-lg border text-sm font-semibold transition-all ${
-                  formData.leadType === lt
-                    ? 'border-secondary-accent bg-secondary-accent text-white shadow-sm'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-secondary-accent'
-                }`}
-              >
-                {lt === 'D2C' ? 'D2C / E-commerce Brand' : 'General / Service Business'}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Section 1: The Vitals */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
           <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-wide">1. The Vitals</h3>
@@ -363,37 +342,14 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ isOpen, onClose, o
           </div>
         </div>
 
-        {/* Section 2A: D2C Qualification — only for D2C leads */}
-        {formData.leadType === 'D2C' && (
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
-          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-wide">2. D2C Qualification</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-             <Select
-                label="Est. Revenue Band"
-                value={formData.revenueBand || ''}
-                onChange={(v) => handleSelectChange('revenueBand', v)}
-                placeholder="Unknown"
-                options={[{ value: '', label: 'Unknown' }, ...revenueBands.map(rb => ({ value: rb, label: rb }))]}
-             />
-             <Select
-                label="Ad Library Status"
-                value={formData.adStatus || 'Inactive'}
-                onChange={(v) => handleSelectChange('adStatus', v)}
-                options={[{ value: 'Inactive', label: 'No Active Ads' }, { value: 'Active', label: 'Running Ads' }]}
-             />
-            <ComboInput label="Tech Stack" id="techStack_d2c" value={formData.techStack || ''} options={D2C_TECH_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, techStack: v }))} placeholder="Select or type (comma-separate multiple)" />
-            <ComboInput label="Niche / Industry" id="tags_d2c" value={formData.tags || ''} options={INDUSTRY_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, tags: v }))} placeholder="Select or type a niche" />
-          </div>
-        </div>
-        )}
-
-        {/* Section 2B: General Business Qualification — only for General leads */}
-        {formData.leadType === 'General' && (
+        {/* Section 2: Business Qualification — one form for every client type.
+            The Industry / Sector field already tells us D2C, Real Estate, etc. */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
           <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-wide">2. Business Qualification</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <ComboInput label="Industry / Sector" id="tags" value={formData.tags || ''} options={INDUSTRY_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, tags: v }))} placeholder="e.g. D2C, Real Estate, Clinic, Restaurant" />
              <Select
-                label="Business Size"
+                label="Business Size / Revenue"
                 value={formData.revenueBand || ''}
                 onChange={(v) => handleSelectChange('revenueBand', v)}
                 placeholder="Unknown"
@@ -403,6 +359,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ isOpen, onClose, o
                   { value: 'Small (2-10)', label: 'Small (2-10)' },
                   { value: 'Medium (11-50)', label: 'Medium (11-50)' },
                   { value: 'Large (50+)', label: 'Large (50+)' },
+                  ...revenueBands.map(rb => ({ value: rb, label: rb })),
                 ]}
              />
              <Select
@@ -411,11 +368,9 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({ isOpen, onClose, o
                 onChange={(v) => handleSelectChange('adStatus', v)}
                 options={[{ value: 'Inactive', label: 'Not Running Ads' }, { value: 'Active', label: 'Running Ads' }]}
              />
-            <ComboInput label="Industry / Sector" id="tags_gen" value={formData.tags || ''} options={INDUSTRY_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, tags: v }))} placeholder="Select or type a sector" />
-            <ComboInput label="Current Tools" id="techStack_gen" value={formData.techStack || ''} options={GENERAL_TOOLS_OPTIONS} onChange={(v) => setFormData(prev => ({ ...prev, techStack: v }))} placeholder="Select or type (comma-separate multiple)" />
+            <ComboInput label="Tools / Tech Stack" id="techStack" value={formData.techStack || ''} options={Array.from(new Set([...GENERAL_TOOLS_OPTIONS, ...D2C_TECH_OPTIONS]))} onChange={(v) => setFormData(prev => ({ ...prev, techStack: v }))} placeholder="Select or type (comma-separate multiple)" />
           </div>
         </div>
-        )}
 
         {/* Section 3: The Outreach */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
