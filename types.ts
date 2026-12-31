@@ -1105,6 +1105,11 @@ export interface AppSettings {
         /** When on, monthly agreed services auto-create a "bill to make" reminder each month. Default on. */
         autoMonthlyReminders?: boolean;
     };
+    /** Self check-in: a member can mark their own attendance only from the office network (public IP). */
+    attendance?: {
+        /** Allowed office public IP(s). Empty = self check-in locked until an admin sets the office network. */
+        officeIps?: string[];
+    };
     /** Part K — Package Builder rates + templates (My Agency only). Optional for back-compatibility. */
     packaging?: {
         rates?: PackageRates;

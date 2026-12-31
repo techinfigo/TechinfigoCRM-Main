@@ -68,6 +68,7 @@ import { getDocumentType, invoiceBillingDefaults } from "./selectors/clientBilli
 import type { Opportunity, PaymentMethod, ClientPlanItem, TrashedLead, BillReminder, BillingEvent } from "./types";
 import { UserPlus, Briefcase, ClipboardCheck, FolderKanban, FileText, Wallet, Receipt, ListPlus } from "lucide-react";
 import { DashboardView } from "./components/views/DashboardView";
+import { SelfCheckIn } from "./components/hr_module/SelfCheckIn";
 import { LeadsView } from "./components/views/LeadsView";
 import { ClientsView } from "./components/views/ClientsView";
 import ClientDetailView from "./components/views/ClientDetailView";
@@ -2499,6 +2500,23 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
         );
       case "DASHBOARD":
         return (
+          <>
+          <SelfCheckIn
+            member={currentUser}
+            records={dailyAttendanceRecords}
+            officeIps={appSettings.attendance?.officeIps || []}
+            canManageOffice={hasPermission("adminSettings", "canManage")}
+            onSaveAttendance={(record) =>
+              setDailyAttendanceRecords((prev) =>
+                prev.some((r) => r.date === record.date)
+                  ? prev.map((r) => (r.date === record.date ? record : r))
+                  : [...prev, record],
+              )
+            }
+            onSetOfficeIps={(ips) =>
+              setAppSettings({ ...appSettings, attendance: { ...appSettings.attendance, officeIps: ips } })
+            }
+          />
           <DashboardView
             clients={billableClients}
             invoices={invoices}
@@ -2549,6 +2567,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
             allTasks={allTasks}
             onSelectTask={(t) => openModal("TASK_FORM", { task: t })}
           />
+          </>
         );
       case "COMMUNICATION":
         return (
