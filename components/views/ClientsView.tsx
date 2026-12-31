@@ -58,6 +58,33 @@ interface ClientsViewProps {
   onOpenProjectsDrawer: (config?: ProjectsDrawerConfig) => void;
 }
 
+/**
+ * A client is "active" if at least one agreed service is still running (no
+ * endDate). If none is running, `since` is when the last one stopped (so we can
+ * show how long they've been non-active). No services at all → non-active, no date.
+ */
+const clientActivity = (client: Client): { active: boolean; since?: string } => {
+  const svcs = client.agreedServices || [];
+  if (svcs.some(s => !s.endDate)) return { active: true };
+  const ends = svcs.map(s => s.endDate).filter(Boolean).sort() as string[];
+  return { active: false, since: ends.length ? ends[ends.length - 1] : undefined };
+};
+
+/** "20 days" / "3 months" / "1y 2m" since the given date. */
+const sinceLabel = (iso?: string): string => {
+  if (!iso) return '';
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return '';
+  const days = Math.max(0, Math.floor((Date.now() - then) / 86400000));
+  if (days < 1) return 'today';
+  if (days < 30) return `${days} day${days > 1 ? 's' : ''}`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months > 1 ? 's' : ''}`;
+  const years = Math.floor(months / 12);
+  const remM = months % 12;
+  return remM ? `${years}y ${remM}m` : `${years} year${years > 1 ? 's' : ''}`;
+};
+
 const getHealthBadgeClasses = (status: 'Healthy' | 'At Risk') =>
   status === 'At Risk'
     ? 'bg-status-negative/10 text-status-negative'
@@ -80,6 +107,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
   const [documentTypeFilters, setDocumentTypeFilters] = useState<Set<string>>(new Set());
   const [invoiceRequiredFilter, setInvoiceRequiredFilter] = useState<'all' | 'yes' | 'no'>('all');
   const [billsToMakeOnly, setBillsToMakeOnly] = useState(false); // H-b2: show only clients with a bill still to make
+  const [activeFilter, setActiveFilter] = useState<'active' | 'all' | 'inactive'>('active'); // default: show only active clients
   const [isRefreshing, setIsRefreshing] = useState(false);
   
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
@@ -189,8 +217,9 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
         const documentTypeMatch = documentTypeFilters.size === 0 || documentTypeFilters.has(getDocumentType(client));
         const invoiceRequiredMatch = invoiceRequiredFilter === 'all' || (invoiceRequiredFilter === 'yes' ? isInvoiceRequired(client) : !isInvoiceRequired(client));
         const billMatch = !billsToMakeOnly || (client.billReminders || []).some(r => r.status === 'open');
+        const activeMatch = client.isInternal || activeFilter === 'all' || (activeFilter === 'active' ? clientActivity(client).active : !clientActivity(client).active);
 
-        return searchMatch && dateMatch && industryMatch && tagMatch && paymentModeMatch && documentTypeMatch && invoiceRequiredMatch && billMatch;
+        return searchMatch && dateMatch && industryMatch && tagMatch && paymentModeMatch && documentTypeMatch && invoiceRequiredMatch && billMatch && activeMatch;
     });
 
     const [key, direction] = sortBy.split('-');
@@ -207,7 +236,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
         if (valA > valB) return direction === 'asc' ? 1 : -1;
         return 0;
     });
-  }, [clients, searchTerm, dateRange, industryFilters, tagFilters, paymentModeFilters, documentTypeFilters, invoiceRequiredFilter, billsToMakeOnly, sortBy]);
+  }, [clients, searchTerm, dateRange, industryFilters, tagFilters, paymentModeFilters, documentTypeFilters, invoiceRequiredFilter, billsToMakeOnly, activeFilter, sortBy]);
 
   const { paginatedData, ...paginationProps } = usePagination({ data: filteredAndSortedClients, initialEntriesPerPage: 10 });
 
@@ -279,6 +308,18 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
                     />
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center rounded-lg border border-border-base dark:border-border-muted overflow-hidden text-sm h-9">
+                        {([['active', 'Active'], ['all', 'All'], ['inactive', 'Non-active']] as const).map(([v, l]) => (
+                            <button
+                                key={v}
+                                type="button"
+                                onClick={() => setActiveFilter(v)}
+                                className={`px-3 h-full font-medium transition-colors ${activeFilter === v ? 'bg-secondary-accent text-secondary-accent-text' : 'bg-bg-muted text-text-base hover:bg-secondary-accent/10'}`}
+                            >
+                                {l}
+                            </button>
+                        ))}
+                    </div>
                     <div className="relative" ref={sortDropdownRef}>
                         <button
                             type="button"
@@ -366,6 +407,21 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ clients, invoices, pay
                     <td className="px-6 py-3 align-top text-sm">
                         <div className="font-semibold text-premium-accent dark:text-premium-accent-dark">{client.name}</div>
                         {client.companyName && <div className="text-slate-600 dark:text-slate-300">{client.companyName}</div>}
+                        {!client.isInternal && (() => {
+                            const act = clientActivity(client);
+                            return act.active ? (
+                                <span className="inline-flex items-center gap-1 mt-0.5 mr-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-emerald-100 text-emerald-700 dark:bg-emerald-400/20 dark:text-emerald-300">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Active
+                                </span>
+                            ) : (
+                                <span
+                                    title={act.since ? `No running service since ${new Date(act.since).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'No active service yet'}
+                                    className="inline-flex items-center gap-1 mt-0.5 mr-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-slate-200 text-slate-600 dark:bg-slate-600/40 dark:text-slate-300"
+                                >
+                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> Non-active{act.since ? ` · ${sinceLabel(act.since)}` : ''}
+                                </span>
+                            );
+                        })()}
                         {(() => {
                             const open = opportunities.filter(o => o.clientId === client.id && (o.stage === 'Interested' || o.stage === 'Quote sent'));
                             if (!open.length || client.isInternal) return null;
