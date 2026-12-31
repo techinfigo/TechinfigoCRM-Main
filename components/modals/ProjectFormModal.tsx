@@ -106,6 +106,7 @@ export const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const [showMore, setShowMore] = useState(false);
   const [addPlans, setAddPlans] = useState(true);
   const [repeat, setRepeat] = useState(true);
+  const [withTasks, setWithTasks] = useState(true); // create the workflow's task list, or just the project
   const initialFormStateRef = useRef<ProjectFormData | null>(null);
   const isNew = !project;
 
@@ -239,11 +240,12 @@ export const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   };
 
   const tpl = templateByKey(template);
-  const willCreate = isNew && tpl.steps.length > 0;
+  const hasSteps = isNew && tpl.steps.length > 0;
+  const willCreate = hasSteps && withTasks;
   const canRepeat = isNew && MONTHLY_TEMPLATES.includes(template) && formData.billingModel === 'Retainer';
   const preview = useMemo(
-    () => (willCreate ? tpl.steps.map((s) => ({ title: s.title, day: addDays(formData.startDate || todayDay(), s.day) })) : []),
-    [willCreate, tpl, formData.startDate],
+    () => (hasSteps ? tpl.steps.map((s) => ({ title: s.title, day: addDays(formData.startDate || todayDay(), s.day), once: s.once })) : []),
+    [hasSteps, tpl, formData.startDate],
   );
   const socialPlans = isNew && template === 'Social' && formData.clientId ? buildSocialPlans(formData.clientId, formData.startDate || todayDay()) : [];
   const postCount = socialPlans.filter((p) => p.kind === 'Post').length;
@@ -286,7 +288,7 @@ export const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
     } else if (project?.recurring && !repeat) {
       delete projectToSave.recurring;
     }
-    if (socialPlans.length && addPlans && onAddClientPlans) onAddClientPlans(socialPlans);
+    if (withTasks && socialPlans.length && addPlans && onAddClientPlans) onAddClientPlans(socialPlans);
     onSave(projectToSave);
   };
 
@@ -440,26 +442,32 @@ export const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
           )}
         </div>
 
-        {willCreate && (
-          <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-900/20 p-3">
-            <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-              <ListChecks className="w-4 h-4" /> Will create {preview.length} tasks{tpl.milestones.length ? ` and ${tpl.milestones.length} milestones` : ''}
-            </p>
+        {hasSteps && (
+          <div className={`rounded-xl border p-3 ${withTasks ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-900/20' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40'}`}>
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" className="mt-0.5" checked={withTasks} onChange={(e) => setWithTasks(e.target.checked)} />
+              <span className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-200">
+                <ListChecks className="w-4 h-4" />
+                {withTasks
+                  ? `Create this ${preview.length}-task workflow${tpl.milestones.length ? ` + ${tpl.milestones.length} milestones` : ''}`
+                  : `Just create the project — don't add tasks (${preview.length}-step process below)`}
+              </span>
+            </label>
             <ul className="mt-2 space-y-1 max-h-44 overflow-y-auto pr-1">
               {preview.map((p, i) => (
-                <li key={i} className="flex gap-3 text-xs text-slate-700 dark:text-slate-300">
+                <li key={i} className={`flex gap-3 text-xs ${withTasks ? 'text-slate-700 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>
                   <span className="w-14 shrink-0 font-semibold text-slate-500 dark:text-slate-400">{niceDay(p.day)}</span>
-                  <span>{p.title}</span>
+                  <span>{p.title}{p.once ? <span className="ml-1 text-[10px] font-semibold text-slate-400">(setup, once)</span> : null}</span>
                 </li>
               ))}
             </ul>
-            {canRepeat && (
+            {willCreate && canRepeat && (
               <label className="mt-3 flex items-start gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
                 <input type="checkbox" className="mt-0.5" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
                 Repeat every month: next month's tasks{template === 'Social' ? ' and post ideas' : ''} are added on the 1st
               </label>
             )}
-            {socialPlans.length > 0 && onAddClientPlans && (
+            {willCreate && socialPlans.length > 0 && onAddClientPlans && (
               <label className="mt-3 flex items-start gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
                 <input type="checkbox" className="mt-0.5" checked={addPlans} onChange={(e) => setAddPlans(e.target.checked)} />
                 Also add {postCount} posts + {reelCount} reels (Mon/Wed/Fri posts, Saturday reels) to {clientLabel(client)}'s Calendar as ideas
