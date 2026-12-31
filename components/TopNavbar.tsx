@@ -257,10 +257,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = (props) => {
                 {workspacesEnabled && (
                     <div className="flex items-center gap-2 ml-1">
                         <div className="flex items-center rounded-full bg-slate-100 dark:bg-zinc-800/60 p-0.5">
-                            <button type="button" onClick={() => onSetWorkspace?.('agency')} title="Your own Techinfigo work"
-                                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold transition ${workspace === 'agency' ? 'bg-white dark:bg-zinc-700 text-text-heading shadow-sm' : 'text-text-muted hover:text-text-base'}`}>My Agency</button>
-                            <button type="button" onClick={() => onSetWorkspace?.('clients')} title="Run your clients' CRMs"
-                                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold transition ${workspace === 'clients' ? 'bg-white dark:bg-zinc-700 text-text-heading shadow-sm' : 'text-text-muted hover:text-text-base'}`}>Clients</button>
+                            <button type="button" onClick={() => onSetWorkspace?.('agency')} title="Your own Techinfigo agency CRM"
+                                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold transition ${workspace === 'agency' ? 'bg-white dark:bg-zinc-700 text-text-heading shadow-sm' : 'text-text-muted hover:text-text-base'}`}>CRM</button>
+                            <button type="button" onClick={() => onSetWorkspace?.('clients')} title="Run your clients' CRMs (their portals)"
+                                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold transition ${workspace === 'clients' ? 'bg-white dark:bg-zinc-700 text-text-heading shadow-sm' : 'text-text-muted hover:text-text-base'}`}>Client CRM</button>
                         </div>
                         {workspace === 'clients' && (
                             <select value={selectedClientId} onChange={(e) => onSelectClient?.(e.target.value)}
