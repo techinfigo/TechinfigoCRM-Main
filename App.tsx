@@ -1401,7 +1401,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
   /** Money received on the client account, without picking an invoice. */
   const handleAddClientPayment = (
     clientId: string,
-    data: { amount: number; date: string; method: PaymentMethod; notes?: string },
+    data: { amount: number; date: string; method: PaymentMethod; notes?: string; forMonth?: string; forService?: string },
   ) => {
     const newPayment: Payment = {
       id: `payment-${Date.now()}`,
@@ -1411,6 +1411,8 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
       paymentDate: new Date(data.date).toISOString(),
       paymentMethod: data.method,
       notes: data.notes,
+      forMonth: data.forMonth || undefined,
+      forService: data.forService || undefined,
     };
     const updated = [...payments, newPayment];
     setPayments(updated);
@@ -1442,6 +1444,8 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
       paymentDate: new Date(paymentData.paymentDate).toISOString(),
       paymentMethod: paymentData.paymentMethod,
       notes: paymentData.notes,
+      forMonth: paymentData.forMonth || undefined,
+      forService: paymentData.forService || undefined,
     };
 
     const updatedPayments = [...payments, newPayment];
@@ -3965,6 +3969,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
           onClose={closeModal}
           onSave={handleRecordPayment}
           invoices={invoices}
+          clients={clients}
           appSettings={appSettings}
           prefillInvoiceId={activeModal.props?.prefillInvoiceId}
           onSetDirty={() => {}}
