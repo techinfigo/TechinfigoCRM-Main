@@ -6,9 +6,12 @@ import type { AgreedService, BillingModel, ClientPlanItem, Milestone, Task } fro
  * (due dates counted from the start date).
  */
 
-export type TemplateKey = 'Website' | 'SEO' | 'Social' | 'GBP' | 'Ads' | 'Custom';
+export type TemplateKey =
+  | 'Website' | 'SEO' | 'Social' | 'GBP' | 'Ads' | 'Custom'
+  | 'MetaAds' | 'GoogleAds' | 'WebsiteSeo' | 'GmbSeo' | 'YoutubeSeo' | 'WhatsApp' | 'Branding';
 
-type StepDef = { day: number; title: string; priority?: Task['priority'] };
+/** `once`: a one-time setup step — created when the project starts, NOT repeated each month. */
+type StepDef = { day: number; title: string; priority?: Task['priority']; once?: boolean };
 
 export interface ProjectTemplateDef {
   key: TemplateKey;
@@ -139,6 +142,164 @@ export const PROJECT_TEMPLATES: ProjectTemplateDef[] = [
     ],
   },
   {
+    key: 'MetaAds',
+    label: 'Meta Ads (monthly)',
+    emoji: '📣',
+    type: 'Meta Ads',
+    days: 30,
+    billing: 'Retainer',
+    description: 'Facebook & Instagram ads: setup, monthly creatives, launch, weekly optimisation and report.',
+    match: /meta|facebook ad|instagram ad|fb ad/i,
+    steps: [
+      { day: 0, once: true, title: 'Get Ads Manager + Pixel / Conversions API access', priority: 'High' },
+      { day: 1, once: true, title: 'Build lead form and connect it to the CRM' },
+      { day: 1, title: "Finalise this month's offer, audience & budget" },
+      { day: 2, title: 'Make 4–6 ad creatives (images + video)' },
+      { day: 3, title: 'Client approval of creatives', priority: 'High' },
+      { day: 4, title: 'Launch / refresh campaigns', priority: 'High' },
+      { day: 11, title: 'Week 1 check: cost per lead, pause weak ads' },
+      { day: 18, title: 'Week 2 optimisation' },
+      { day: 25, title: 'Week 3 optimisation' },
+      { day: 30, title: 'Send monthly ads report', priority: 'High' },
+    ],
+    milestones: [
+      { day: 4, title: 'Ads live' },
+      { day: 30, title: 'Monthly report sent' },
+    ],
+  },
+  {
+    key: 'GoogleAds',
+    label: 'Google Ads (monthly)',
+    emoji: '🔍',
+    type: 'Google Ads',
+    days: 30,
+    billing: 'Retainer',
+    description: 'Google Search / PMax ads: setup, keywords, launch, weekly optimisation and report.',
+    match: /google ad|g ads|ppc|search ad|pmax|performance max/i,
+    steps: [
+      { day: 0, once: true, title: 'Get Google Ads + conversion tracking / GTM access', priority: 'High' },
+      { day: 1, once: true, title: 'Set up conversion actions + link GBP / website' },
+      { day: 1, title: 'Keyword + competitor research, finalise budget' },
+      { day: 2, title: 'Build campaign (Search / PMax), ad groups & keywords' },
+      { day: 3, title: 'Write ads + sitelinks/callouts, add negative keywords' },
+      { day: 4, title: 'Client approval & launch', priority: 'High' },
+      { day: 11, title: 'Week 1: search terms, add negatives, tune bids' },
+      { day: 18, title: 'Week 2 optimisation' },
+      { day: 25, title: 'Week 3 optimisation' },
+      { day: 30, title: 'Send monthly ads report', priority: 'High' },
+    ],
+    milestones: [
+      { day: 4, title: 'Ads live' },
+      { day: 30, title: 'Monthly report sent' },
+    ],
+  },
+  {
+    key: 'WebsiteSeo',
+    label: 'Website SEO (monthly)',
+    emoji: '🔎',
+    type: 'Website SEO',
+    days: 30,
+    billing: 'Retainer',
+    description: 'On-page + technical SEO for the website: audit, fixes, content, links and a monthly report.',
+    match: /website seo|web seo|on-page|technical seo|site seo/i,
+    steps: [
+      { day: 0, once: true, title: 'Technical + on-page audit, Search Console / Analytics access', priority: 'High' },
+      { day: 2, title: 'Keyword map for target pages' },
+      { day: 4, title: 'On-page fixes: titles, meta, headings, internal links' },
+      { day: 7, title: 'Fix speed / mobile / indexing issues' },
+      { day: 12, title: 'Publish 1 blog / service page' },
+      { day: 18, title: 'Build 2–3 quality backlinks / citations' },
+      { day: 26, title: 'Check rankings & Search Console' },
+      { day: 30, title: 'Send monthly SEO report', priority: 'High' },
+    ],
+    milestones: [{ day: 30, title: 'Monthly report sent' }],
+  },
+  {
+    key: 'GmbSeo',
+    label: 'GMB SEO (monthly)',
+    emoji: '📍',
+    type: 'GMB SEO',
+    days: 30,
+    billing: 'Retainer',
+    description: 'Ongoing Google Business Profile growth: posts, photos, reviews, listings and a monthly report.',
+    match: /gmb seo|google business.*seo|local seo|maps seo|gbp seo/i,
+    steps: [
+      { day: 0, once: true, title: 'Audit GBP: categories, services and info complete', priority: 'High' },
+      { day: 3, title: 'Publish 4 weekly Google posts (offers / updates)' },
+      { day: 6, title: 'Add 10 geo-tagged photos' },
+      { day: 10, title: 'Get 5 new reviews + reply to all reviews' },
+      { day: 15, title: 'Add / clean 2 local citations or listings' },
+      { day: 22, title: 'Post Q&A + update products / services' },
+      { day: 28, title: 'Check Maps rank + profile insights' },
+      { day: 30, title: 'Send monthly GMB report', priority: 'High' },
+    ],
+    milestones: [{ day: 30, title: 'Monthly report sent' }],
+  },
+  {
+    key: 'YoutubeSeo',
+    label: 'YouTube SEO (monthly)',
+    emoji: '▶️',
+    type: 'YouTube SEO',
+    days: 30,
+    billing: 'Retainer',
+    description: 'YouTube channel growth: optimise channel and videos, thumbnails, shorts and a monthly report.',
+    match: /youtube|yt seo|video seo/i,
+    steps: [
+      { day: 0, once: true, title: 'Channel audit + keyword / topic research', priority: 'High' },
+      { day: 2, title: 'Optimise channel: about, playlists, banner, links' },
+      { day: 5, title: 'Titles, descriptions, tags & thumbnails for videos' },
+      { day: 10, title: 'Publish / optimise 2 videos + end screens & cards' },
+      { day: 18, title: 'Make Shorts from long videos' },
+      { day: 26, title: 'Check YouTube Analytics (CTR, watch time)' },
+      { day: 30, title: 'Send monthly YouTube report', priority: 'High' },
+    ],
+    milestones: [{ day: 30, title: 'Monthly report sent' }],
+  },
+  {
+    key: 'WhatsApp',
+    label: 'WhatsApp Marketing (monthly)',
+    emoji: '💬',
+    type: 'WhatsApp Marketing',
+    days: 30,
+    billing: 'Retainer',
+    description: 'WhatsApp setup + monthly broadcasts: list, templates, 3 broadcasts and a results report.',
+    match: /whatsapp|wa marketing|broadcast/i,
+    steps: [
+      { day: 0, once: true, title: 'Set up WhatsApp Business / API + catalog', priority: 'High' },
+      { day: 1, once: true, title: 'Build contact list + opt-in, connect to CRM' },
+      { day: 2, title: "Plan this month's broadcasts & offers with client" },
+      { day: 3, title: 'Design creatives + write message templates' },
+      { day: 5, title: 'Get template approval (if API)' },
+      { day: 7, title: 'Send broadcast 1' },
+      { day: 17, title: 'Send broadcast 2' },
+      { day: 27, title: 'Send broadcast 3' },
+      { day: 30, title: 'Send monthly report (sent / read / replies)', priority: 'High' },
+    ],
+    milestones: [{ day: 30, title: 'Monthly report sent' }],
+  },
+  {
+    key: 'Branding',
+    label: 'Branding (one-time)',
+    emoji: '🎨',
+    type: 'Branding',
+    days: 14,
+    billing: 'Fixed',
+    description: 'Logo + brand identity: discovery, concepts, refinement and a full brand kit handover.',
+    match: /brand|logo|identity/i,
+    steps: [
+      { day: 0, once: true, title: 'Discovery: business, audience, competitors, likes', priority: 'High' },
+      { day: 2, title: 'Moodboard + direction for client approval', priority: 'High' },
+      { day: 5, title: 'Logo concepts (2–3 options)' },
+      { day: 8, title: 'Client feedback + refine chosen logo' },
+      { day: 11, title: 'Colours, fonts and logo variations' },
+      { day: 14, title: 'Brand guide + deliver all files (PNG/SVG/PDF)', priority: 'High' },
+    ],
+    milestones: [
+      { day: 2, title: 'Direction approved' },
+      { day: 14, title: 'Brand delivered' },
+    ],
+  },
+  {
     key: 'Custom',
     label: 'Custom (no tasks)',
     emoji: '✏️',
@@ -157,8 +318,12 @@ export const templateByKey = (k: TemplateKey) => PROJECT_TEMPLATES.find((t) => t
 /** Best template for one of the client's agreed services. */
 export const templateForService = (s?: AgreedService): TemplateKey => {
   if (!s) return 'Custom';
-  // GBP before SEO/ads so "Google Business Profile" isn't read as ads.
-  const order: TemplateKey[] = ['GBP', 'Website', 'SEO', 'Social', 'Ads'];
+  // Specific services first so e.g. "GMB SEO" / "Website SEO" aren't read as plain
+  // GBP / Website, and "Meta Ads" / "Google Ads" map to their own workflow.
+  const order: TemplateKey[] = [
+    'GmbSeo', 'WebsiteSeo', 'YoutubeSeo', 'GBP', 'Website',
+    'MetaAds', 'GoogleAds', 'WhatsApp', 'Branding', 'Social', 'SEO', 'Ads',
+  ];
   return order.find((k) => templateByKey(k).match.test(s.name)) || 'Custom';
 };
 
@@ -176,12 +341,14 @@ const dueIso = (isoDay: string) => new Date(`${isoDay}T18:00:00+05:30`).toISOStr
 
 export function buildTemplateWork(
   t: ProjectTemplateDef,
-  ctx: { projectId: string; projectName: string; startDay: string; assigneeId?: string; assigneeName?: string; idPrefix?: string; titlePrefix?: string },
+  ctx: { projectId: string; projectName: string; startDay: string; assigneeId?: string; assigneeName?: string; idPrefix?: string; titlePrefix?: string; monthlyOnly?: boolean },
 ): { tasks: Task[]; milestones: Milestone[] } {
   const now = new Date().toISOString();
   const stamp = ctx.idPrefix || Date.now().toString(36);
   const pre = ctx.titlePrefix || '';
-  const tasks: Task[] = t.steps.map((s, i) => ({
+  // On a monthly repeat, skip the one-time setup steps (access, pixel, list build…).
+  const steps = ctx.monthlyOnly ? t.steps.filter((s) => !s.once) : t.steps;
+  const tasks: Task[] = steps.map((s, i) => ({
     id: `task-${stamp}-${i}`,
     title: pre + s.title,
     projectId: ctx.projectId,
@@ -222,7 +389,10 @@ export function buildSocialPlans(clientId: string, startDay: string, idPrefix?: 
 }
 
 /** Templates that are monthly work (repeat each month on a retainer). */
-export const MONTHLY_TEMPLATES: TemplateKey[] = ['SEO', 'Social', 'Ads'];
+export const MONTHLY_TEMPLATES: TemplateKey[] = [
+  'SEO', 'Social', 'Ads',
+  'MetaAds', 'GoogleAds', 'WebsiteSeo', 'GmbSeo', 'YoutubeSeo', 'WhatsApp',
+];
 
 export const monthKey = (d: Date = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 export const monthLabel = (key: string) => new Date(`${key}-01T00:00`).toLocaleDateString('en-IN', { month: 'short' });

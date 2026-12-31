@@ -1369,6 +1369,7 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
         assigneeName: owner?.name,
         idPrefix: `rec-${p.id}-${month}`,
         titlePrefix: `${monthLabel(month)}: `,
+        monthlyOnly: true,
       });
       const haveTask = new Set((p.tasks || []).map((x) => x.id));
       const haveMs = new Set((p.milestones || []).map((x) => x.id));
