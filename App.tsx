@@ -2643,10 +2643,10 @@ export const App: React.FC<AppProps> = ({ onSignOut }) => {
                 ]);
                 logActivity({ actionType: "DELETE_LEAD", entityType: "Lead", entityId: removed.id, entityName: removed.name, details: `Moved lead "${removed.name}" to Trash` });
               }
-              // Tombstone it on the client's portal so it drops now and never returns,
-              // then push a fresh snapshot.
+              // Deleting a lead in the agency CRM must NOT remove it from the
+              // client's own portal — the client's portal owns its leads. We only
+              // push a fresh snapshot; the portal keeps the lead (sync merges it).
               if (removed?.clientId) {
-                deletePortalLeads(removed.clientId, [removed.id]).catch(() => {});
                 window.setTimeout(() => portalSyncNow(removed.clientId!), 400);
               }
             }}
