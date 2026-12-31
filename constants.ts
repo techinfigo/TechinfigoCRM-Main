@@ -3,6 +3,25 @@
 
 import { AppFeaturePermission, FeatureKey, PermissionAction, PermissionFlags, AuditChecklistHeading } from './types';
 
+/**
+ * Techinfigo's defined service list. One clear name per service (SEO is split
+ * by platform, ads by platform) so a client's work, project and payment can all
+ * point to the same thing. Used in the lead → client conversion and anywhere a
+ * service is picked.
+ */
+export const AGENCY_SERVICES: string[] = [
+  'Google Business Profile (GMB)',
+  'Website / Landing Page',
+  'Social Media (Posts & Reels)',
+  'Meta Ads',
+  'Google Ads',
+  'Website SEO',
+  'GMB SEO',
+  'YouTube SEO',
+  'WhatsApp Marketing',
+  'Branding',
+];
+
 export const ALL_APP_FEATURES_CONFIG: {
   featureKey: FeatureKey;
   featureName: string;
