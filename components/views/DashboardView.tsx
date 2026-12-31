@@ -4,7 +4,7 @@ import { Client, Invoice, Lead, Project, TeamMember, Expense, TimeLog, AppSettin
 import { RefreshCw } from 'lucide-react';
 import { MetricsCards } from '@/components/dashboard/MetricsCards';
 import { FinancialOverviewChart } from '@/components/dashboard/FinancialOverviewChart';
-import { moneySummary } from '../../selectors/money';
+import { moneySummary, clientAccount, invoiceTotal, invoiceNet } from '../../selectors/money';
 import { LeadsSalesFunnel } from '@/components/dashboard/LeadsSalesFunnel';
 import { TeamPerformanceSnapshot } from '@/components/dashboard/TeamPerformanceSnapshot';
 import { MyTasks } from '@/components/dashboard/MyTasks';
@@ -135,6 +135,44 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
         };
     }, [leads, dateRange, clients, props.opportunities]);
     
+    // --- "Where does this number come from?" breakdowns for each KPI card ---
+    const breakdowns = useMemo(() => {
+        const byId = new Map(invoices.map((i) => [i.id, i]));
+        const rev: { label: string; amount: number }[] = [];
+        const out: { label: string; amount: number }[] = [];
+        clients.forEach((c) => {
+            if (c.isInternal) return;
+            const acc = clientAccount(c, invoices, props.payments || []);
+            let r = 0;
+            acc.pieces.forEach((p) => {
+                if (!isDateInRange(p.date, dateRange)) return;
+                const inv = p.invoiceId ? byId.get(p.invoiceId) : undefined;
+                const inr = convertToINR(p.amount, inv?.currency);
+                const total = inv ? invoiceTotal(inv) : 0;
+                const netShare = inv && total > 0 ? invoiceNet(inv) / total : 1;
+                r += inr * netShare;
+            });
+            if (r > 0.5) rev.push({ label: c.companyName || c.name, amount: r });
+            if (acc.due > 0.5) out.push({ label: c.companyName || c.name, amount: acc.due });
+        });
+        rev.sort((a, b) => b.amount - a.amount);
+        out.sort((a, b) => b.amount - a.amount);
+        const fExp = expenses.filter((e) => isDateInRange(e.date, dateRange));
+        const exp = fExp
+            .map((e) => ({ label: e.category || (e as { vendor?: string }).vendor || e.description || 'Expense', sub: (e.date || '').slice(0, 10), amount: convertToINR(e.amount, e.currency) }))
+            .sort((a, b) => b.amount - a.amount);
+        const lInRange = leads.filter((l) => isDateInRange(l.dateAdded, dateRange));
+        const conv = lInRange.filter((l) => (l.status as string) === 'Converted' || l.status === 'Closed Won');
+        return {
+            revenue: { kind: 'money' as const, items: rev },
+            netProfit: { kind: 'money' as const, items: [{ label: 'Revenue received', amount: financialSummary.totalRevenue }, { label: 'Total expenses', amount: -financialSummary.totalExpenses }] },
+            expenses: { kind: 'money' as const, items: exp },
+            outstanding: { kind: 'money' as const, items: out },
+            leads: { kind: 'list' as const, items: lInRange.map((l) => ({ label: l.name, sub: `${(l.dateAdded || '').slice(0, 10)} · ${l.status}` })) },
+            conversion: { kind: 'list' as const, note: `${conv.length} converted out of ${lInRange.length} leads`, items: conv.map((l) => ({ label: l.name, sub: (l.dateAdded || '').slice(0, 10) })) },
+        };
+    }, [clients, invoices, expenses, leads, dateRange, props.payments, financialSummary.totalRevenue, financialSummary.totalExpenses]);
+
      // Team summary
     const teamSummary = useMemo(() => {
         const todayStr = new Date().toISOString().split('T')[0];
@@ -191,6 +229,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
                 <MetricsCards
                     summary={{...financialSummary, ...leadSummary}}
                     appSettings={appSettings}
+                    breakdowns={breakdowns}
                 />
 
                 {(() => {

@@ -18,9 +18,10 @@ interface MetricCardProps {
     icon: React.ComponentType<{ className?: string }>;
     change?: { value: number, period: string };
     description?: string;
+    onClick?: () => void;
 }
 
-const MetricCard: React.FC<MetricCardProps> = ({ title, value, icon: Icon, change, description }) => {
+const MetricCard: React.FC<MetricCardProps> = ({ title, value, icon: Icon, change, description, onClick }) => {
     
     const iconStyles: { [key: string]: { text: string }} = {
         [t('dashboard.totalRevenue')]: { text: 'text-green-500' },
@@ -37,11 +38,17 @@ const MetricCard: React.FC<MetricCardProps> = ({ title, value, icon: Icon, chang
     const iconClasses = 'w-5 h-5';
 
     return (
-        <div className="relative bg-bg-base dark:bg-bg-base p-3 rounded-xl shadow-lg border border-border-base dark:border-border-muted hover:-translate-y-1 hover:shadow-xl transition-all duration-300 overflow-hidden">
+        <div
+            role={onClick ? 'button' : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            onClick={onClick}
+            onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
+            className={`relative bg-bg-base dark:bg-bg-base p-3 rounded-xl shadow-lg border border-border-base dark:border-border-muted hover:-translate-y-1 hover:shadow-xl transition-all duration-300 overflow-hidden ${onClick ? 'cursor-pointer' : ''}`}
+        >
             <div className={iconWrapperClasses}>
                 <Icon className={`${iconClasses} ${currentIconStyle.text}`} />
             </div>
-            
+
             <p className="text-sm font-medium text-text-muted dark:text-text-muted">{title}</p>
             <p className="text-2xl lg:text-3xl font-bold text-text-heading dark:text-text-heading mt-1">{value}</p>
             
@@ -58,9 +65,13 @@ const MetricCard: React.FC<MetricCardProps> = ({ title, value, icon: Icon, chang
                 </div>
             )}
             {description && <p className="text-xs text-text-muted dark:slate-500 mt-1">{description}</p>}
+            {onClick && <p className="text-[11px] font-semibold text-secondary-accent-text dark:text-secondary-accent mt-1.5">Tap to see breakdown →</p>}
         </div>
     );
 };
+
+type BreakItem = { label: string; sub?: string; amount?: number };
+type Break = { kind: 'money' | 'list'; items: BreakItem[]; note?: string };
 
 
 // --- Main MetricsCards Component ---
@@ -76,27 +87,72 @@ interface MetricsCardsProps {
     leadConversionRate: number;
   };
   appSettings: AppSettings;
+  breakdowns?: Record<string, Break>;
 }
 
-export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary, appSettings }) => {
+export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary, appSettings, breakdowns }) => {
     const formatCurrency = (amount: number) => {
         return inrShort(amount);
     };
+    const [open, setOpen] = React.useState<string | null>(null);
 
-    const metrics: MetricCardProps[] = [
-        { title: t('dashboard.totalRevenue'), value: formatCurrency(summary.totalRevenue), icon: LucideTrendingUpIcon, description: summary.gstCollected ? `Received, excl. GST (GST ${formatCurrency(summary.gstCollected)})` : 'Money received, excl. GST' },
-        { title: t('dashboard.netProfit'), value: formatCurrency(summary.netProfit), icon: LucideCircleDollarSignIcon, description: "(Revenue - Expenses)" },
-        { title: t('dashboard.totalExpenses'), value: formatCurrency(summary.totalExpenses), icon: CreditCardIcon },
-        { title: t('dashboard.outstandingRevenue'), value: formatCurrency(summary.outstandingRevenue), icon: WalletIcon, description: 'Still to collect from clients' },
-        { title: t('dashboard.leadsThisMonth'), value: summary.leadsThisMonth.toString(), icon: UsersIcon },
-        { title: t('dashboard.leadConversionRate'), value: `${summary.leadConversionRate.toFixed(1)}%`, icon: LineChartIcon },
+    const metrics: (MetricCardProps & { bkey: string })[] = [
+        { bkey: 'revenue', title: t('dashboard.totalRevenue'), value: formatCurrency(summary.totalRevenue), icon: LucideTrendingUpIcon, description: summary.gstCollected ? `Received, excl. GST (GST ${formatCurrency(summary.gstCollected)})` : 'Money received, excl. GST' },
+        { bkey: 'netProfit', title: t('dashboard.netProfit'), value: formatCurrency(summary.netProfit), icon: LucideCircleDollarSignIcon, description: "(Revenue - Expenses)" },
+        { bkey: 'expenses', title: t('dashboard.totalExpenses'), value: formatCurrency(summary.totalExpenses), icon: CreditCardIcon },
+        { bkey: 'outstanding', title: t('dashboard.outstandingRevenue'), value: formatCurrency(summary.outstandingRevenue), icon: WalletIcon, description: 'Still to collect from clients' },
+        { bkey: 'leads', title: t('dashboard.leadsThisMonth'), value: summary.leadsThisMonth.toString(), icon: UsersIcon },
+        { bkey: 'conversion', title: t('dashboard.leadConversionRate'), value: `${summary.leadConversionRate.toFixed(1)}%`, icon: LineChartIcon },
     ];
+
+    const activeMetric = open ? metrics.find((m) => m.bkey === open) : undefined;
+    const activeBreak = open && breakdowns ? breakdowns[open] : undefined;
+    const fmtMoney = (n: number) => `${n < 0 ? '-' : ''}₹${Math.abs(Math.round(n)).toLocaleString('en-IN')}`;
 
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
             {metrics.map(metric => (
-                <MetricCard key={metric.title} {...metric} />
+                <MetricCard key={metric.title} {...metric} onClick={breakdowns && breakdowns[metric.bkey] ? () => setOpen(metric.bkey) : undefined} />
             ))}
+
+            {activeMetric && activeBreak && (
+                <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" onClick={() => setOpen(null)}>
+                    <div className="w-full sm:max-w-lg max-h-[85vh] flex flex-col bg-bg-base dark:bg-bg-base rounded-t-2xl sm:rounded-2xl shadow-2xl border border-border-base dark:border-border-muted overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border-base dark:border-border-muted">
+                            <div>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Where this comes from</p>
+                                <h3 className="text-lg font-bold text-text-heading dark:text-white">{activeMetric.title}</h3>
+                                <p className="text-2xl font-extrabold text-text-heading dark:text-white mt-0.5">{activeMetric.value}</p>
+                                {activeBreak.note && <p className="text-xs text-text-muted mt-0.5">{activeBreak.note}</p>}
+                            </div>
+                            <button type="button" onClick={() => setOpen(null)} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-full bg-bg-muted text-text-muted font-bold">✕</button>
+                        </div>
+                        <div className="overflow-y-auto px-5 py-3">
+                            {activeBreak.items.length === 0 ? (
+                                <p className="text-sm text-text-muted py-6 text-center">Nothing in this period yet.</p>
+                            ) : (
+                                <ul className="divide-y divide-border-base dark:divide-border-muted">
+                                    {activeBreak.items.map((it, i) => (
+                                        <li key={i} className="flex items-center justify-between gap-3 py-2.5">
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-semibold text-text-base dark:text-slate-200 truncate">{it.label}</p>
+                                                {it.sub && <p className="text-xs text-text-muted truncate">{it.sub}</p>}
+                                            </div>
+                                            {typeof it.amount === 'number' && <span className={`shrink-0 text-sm font-bold ${it.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-text-heading dark:text-white'}`}>{fmtMoney(it.amount)}</span>}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                        {activeBreak.kind === 'money' && activeBreak.items.length > 0 && (
+                            <div className="px-5 py-3 border-t border-border-base dark:border-border-muted flex items-center justify-between">
+                                <span className="text-sm font-semibold text-text-muted">Total</span>
+                                <span className="text-base font-extrabold text-text-heading dark:text-white">{fmtMoney(activeBreak.items.reduce((s, x) => s + (x.amount || 0), 0))}</span>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
