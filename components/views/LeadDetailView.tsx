@@ -927,20 +927,27 @@ const LeadDetailView: React.FC<LeadDetailViewProps> = ({
                         </div>
                         
                         <div className="space-y-1">
-                            <label className="text-xs font-bold text-slate-655 dark:text-slate-400">Vertical / Industry Vertical *</label>
-                            <select 
+                            <label className="text-xs font-bold text-slate-655 dark:text-slate-400">Vertical / Industry Vertical * <span className="font-normal text-slate-400">(type or pick)</span></label>
+                            <input
+                                type="text"
+                                list="convert-industry-opts"
                                 value={wizardData.industry}
                                 onChange={(e) => setWizardData({ ...wizardData, industry: e.target.value })}
                                 className="w-full text-xs px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-250 dark:border-slate-855 focus:outline-none focus:border-[#fcb632] dark:text-white"
-                            >
-                                <option value="Tech / Digital SaaS">Tech / Digital SaaS</option>
-                                <option value="E-commerce & D2C">E-commerce & D2C</option>
-                                <option value="Healthcare & Clinical">Healthcare & Clinical</option>
-                                <option value="Finance & Fintech">Finance & Fintech</option>
-                                <option value="Real Estate">Real Estate</option>
-                                <option value="Local Business / Service">Local Business / Service</option>
-                                <option value="Other">Other</option>
-                            </select>
+                                placeholder="e.g. Eye Hospital, Coaching, Sweets & Restaurant"
+                            />
+                            <datalist id="convert-industry-opts">
+                                <option value="Healthcare & Clinical" />
+                                <option value="Real Estate" />
+                                <option value="Local Business / Service" />
+                                <option value="E-commerce & D2C" />
+                                <option value="Coaching / Education" />
+                                <option value="Restaurant / Food" />
+                                <option value="Hotel / Travel" />
+                                <option value="Tech / Digital SaaS" />
+                                <option value="Finance & Fintech" />
+                                <option value="Other" />
+                            </datalist>
                         </div>
 
                         <div className="space-y-1.5">
@@ -996,17 +1003,24 @@ const LeadDetailView: React.FC<LeadDetailViewProps> = ({
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-xs font-bold text-[#021f24] dark:text-slate-400 font-semibold">Monthly Billing / Contract Revenue Band *</label>
-                            <select 
+                            <label className="text-xs font-bold text-[#021f24] dark:text-slate-400 font-semibold">Monthly Billing / Amount * <span className="font-normal text-slate-400">(type or pick)</span></label>
+                            <input
+                                type="text"
+                                list="convert-revenue-opts"
                                 value={wizardData.revenueBand}
                                 onChange={(e) => setWizardData({ ...wizardData, revenueBand: e.target.value })}
                                 className="w-full text-xs px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-250 dark:border-slate-850 focus:outline-none focus:border-[#fcb632] dark:text-white"
-                            >
-                                <option value="₹50,000 - ₹1,00,000">₹50,005 - ₹1,00,000</option>
-                                <option value="₹1,00,000 - ₹2,00,000">₹1,00,000 - ₹2,00,000</option>
-                                <option value="₹2,00,000 - ₹5,00,000">₹2,00,000 - ₹5,00,000</option>
-                                <option value="₹5,00,000+">₹5,00,000+</option>
-                            </select>
+                                placeholder="e.g. ₹8,999 / month or a one-time amount"
+                            />
+                            <datalist id="convert-revenue-opts">
+                                <option value="₹8,999 / month" />
+                                <option value="₹14,999 / month" />
+                                <option value="₹22,999 / month" />
+                                <option value="Under ₹10,000" />
+                                <option value="₹10,000 - ₹25,000" />
+                                <option value="₹25,000 - ₹50,000" />
+                                <option value="₹50,000+" />
+                            </datalist>
                         </div>
                     </div>
                 )}
