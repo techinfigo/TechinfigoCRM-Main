@@ -1,6 +1,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { Lead, TeamMember, FeatureKey, PermissionAction, AuditRecord, Proposal, OnboardingKickoffData, LeadStatus, Client, PanelType, ProjectsDrawerConfig, ModalType, Task } from '../../types';
+import { AGENCY_SERVICES } from '../../constants';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { SidePanel } from '../common/SidePanel';
@@ -119,7 +120,7 @@ const LeadDetailView: React.FC<LeadDetailViewProps> = ({
   const [wizardStep, setWizardStep] = useState(1);
   const [wizardData, setWizardData] = useState({
       industry: lead.industry || 'Tech / Digital SaaS',
-      serviceInterest: lead.serviceInterest || ['Web Dev'],
+      serviceInterest: lead.serviceInterest || [],
       roiGoal: '300',
       nextActionTitle: 'Onboarding Kickoff Meeting',
       primaryContactName: lead.name,
@@ -298,7 +299,7 @@ const LeadDetailView: React.FC<LeadDetailViewProps> = ({
                      <Button variant="primary" size="sm" onClick={() => {
                          setWizardData({
                              industry: lead.industry || 'Tech / Digital SaaS',
-                             serviceInterest: lead.serviceInterest || ['Web Dev'],
+                             serviceInterest: lead.serviceInterest || [],
                              roiGoal: '300',
                              nextActionTitle: 'Onboarding Kickoff Meeting',
                              primaryContactName: lead.name,
@@ -945,7 +946,7 @@ const LeadDetailView: React.FC<LeadDetailViewProps> = ({
                         <div className="space-y-1.5">
                             <label className="text-xs font-bold text-slate-650 dark:text-slate-400 block">Service Focus (Subscribed Zones) *</label>
                             <div className="grid grid-cols-2 gap-2 mt-1">
-                                {['Web Dev', 'SEO Management', 'Paid PPC Ads', 'Social Media', 'Content Strategy'].map(service => {
+                                {AGENCY_SERVICES.map(service => {
                                     const hasSelected = wizardData.serviceInterest.includes(service);
                                     return (
                                         <button
