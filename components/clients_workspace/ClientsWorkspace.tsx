@@ -580,6 +580,59 @@ const EmptyState: React.FC<{ title: string; sub: string }> = ({ title, sub }) =>
 // ---------------- Leads screen: 6 cards + 5-stage board + stage change ----------------
 type Metrics = { total: number; newToday: number; callPending: number; followToday: number; apptToday: number; apptUpcoming: number; notVisited: number; monthLeadsCount: number; converted: number; convRate: number; salesMonth: number; salesTotal: number; revPerLead: number; customersCount: number; sources: { source: string; count: number }[]; alerts: string[]; funnel: { total: number; contacted: number; visit: number; booked: number; lost: number } };
 
+// Custom dropdown (not the plain native select) — styled button + a rounded popup
+// menu with hover, colored dots and a checkmark. Menu is fixed-positioned so it is
+// never clipped inside a table's overflow.
+const NiceSelect: React.FC<{
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string; color?: string }[];
+  disabled?: boolean;
+  className?: string;
+}> = ({ value, onChange, options, disabled, className }) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const onDoc = (e: MouseEvent) => { if (btnRef.current && !btnRef.current.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    document.addEventListener('mousedown', onDoc);
+    return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); document.removeEventListener('mousedown', onDoc); };
+  }, [open]);
+  const toggle = () => {
+    if (disabled) return;
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) { const w = Math.max(r.width, 160); let left = r.left; if (left + w > window.innerWidth - 8) left = window.innerWidth - 8 - w; setPos({ top: r.bottom + 4, left, width: w }); }
+    setOpen((o) => !o);
+  };
+  const cur = options.find((o) => o.value === value) || options[0];
+  return (
+    <>
+      <button ref={btnRef} type="button" onClick={toggle} disabled={disabled}
+        className={`inline-flex items-center gap-2 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[#001d21] dark:text-[#faf6ed] hover:border-[#fcb632]/60 focus:outline-none transition disabled:opacity-50 ${open ? 'border-[#fcb632] ring-2 ring-[#fcb632]/25' : ''} ${className || 'h-9 px-3 text-[12.5px] font-semibold'}`}>
+        {cur?.color && <span className="w-2 h-2 rounded-full shrink-0" style={{ background: cur.color }} />}
+        <span className="truncate">{cur?.label ?? ''}</span>
+        <ChevronDown className={`w-3.5 h-3.5 ml-auto shrink-0 text-[#8a9ca0] transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && pos && (
+        <div className="fixed z-[60] rounded-xl bg-white dark:bg-[#002a2f] border border-black/10 dark:border-white/15 shadow-2xl py-1 max-h-72 overflow-auto animate-[content-fade-in_.12s_ease-out]" style={{ top: pos.top, left: pos.left, minWidth: pos.width }}>
+          {options.map((o) => (
+            <button key={o.value} type="button" onClick={() => { onChange(o.value); setOpen(false); }}
+              className={`w-full text-left px-3 py-2 text-[13px] flex items-center gap-2.5 transition ${o.value === value ? 'font-bold text-[#a9730f] dark:text-[#fcb632] bg-[#fcb632]/[0.08]' : 'text-[#001d21] dark:text-[#faf6ed] hover:bg-[#fcb632]/12'}`}>
+              {o.color && <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: o.color }} />}
+              <span className="truncate flex-1">{o.label}</span>
+              {o.value === value && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+};
+
 const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: string; metrics: Metrics; onChangeStage: (l: Lead, to: ClientStageId, extra?: { reason?: string; convert?: { amount: number; date: string; item?: string } }) => void; busyId: string | null; tagDefs?: InterestTag[]; onUpdateLead?: (lead: Lead) => void }> = ({ leads, businessType, custWord, metrics, onChangeStage, busyId, tagDefs = [], onUpdateLead }) => {
   const [convertFor, setConvertFor] = useState<Lead | null>(null);
   const [lostFor, setLostFor] = useState<Lead | null>(null);
@@ -644,14 +697,8 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
           <button type="button" onClick={() => setView('table')} className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold ${view === 'table' ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#5b7175] dark:text-slate-400'}`}>Table</button>
           <button type="button" onClick={() => setView('pipeline')} className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold ${view === 'pipeline' ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#5b7175] dark:text-slate-400'}`}>Pipeline</button>
         </div>
-        <select value={stageFilter} onChange={(e) => { setStageFilter(e.target.value); setPage(1); }} className="tf-sel h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5">
-          <option value="">All stages</option>
-          {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
-        </select>
-        <select value={sourceFilter} onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }} className="tf-sel h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5 max-w-[160px]">
-          <option value="">All sources</option>
-          {sourceOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+        <div className="shrink-0"><NiceSelect value={stageFilter} onChange={(v) => { setStageFilter(v); setPage(1); }} className="h-9 px-3 text-[12.5px] font-semibold" options={[{ value: '', label: 'All stages' }, ...(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => ({ value: sid, label: clientStageLabel(businessType, sid) }))]} /></div>
+        <div className="shrink-0"><NiceSelect value={sourceFilter} onChange={(v) => { setSourceFilter(v); setPage(1); }} className="h-9 px-3 text-[12.5px] font-semibold max-w-[180px]" options={[{ value: '', label: 'All sources' }, ...sourceOptions.map((s) => ({ value: s, label: s }))]} /></div>
         {(stageFilter || sourceFilter) && <button type="button" onClick={() => { setStageFilter(''); setSourceFilter(''); setPage(1); }} className="h-9 shrink-0 px-3 rounded-lg text-[12px] font-bold text-[#5b7175] dark:text-slate-400 bg-black/5 dark:bg-white/5">Clear ✕</button>}
         <button type="button" onClick={exportCsv} className="ml-auto h-9 inline-flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-bold text-[#001d21] dark:text-[#faf6ed] px-3"><BarChart3 className="w-3.5 h-3.5" /> Export</button>
       </div>
@@ -698,10 +745,7 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                   <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7]">{l.source || '—'}</td>
                   <td className="px-4 py-3">
                     {activeTags.length > 0 && onUpdateLead ? (
-                      <select value={(l.interestTags || [])[0] || ''} onChange={(e) => setLeadTag(l, e.target.value)} className="tf-sel text-[11.5px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed] px-2 h-7 max-w-[130px]">
-                        <option value="">—</option>
-                        {activeTags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                      </select>
+                      <NiceSelect value={(l.interestTags || [])[0] || ''} onChange={(v) => setLeadTag(l, v)} className="h-7 px-2 text-[11.5px] font-semibold max-w-[150px]" options={[{ value: '', label: `No ${tagLabel.one.toLowerCase()}` }, ...activeTags.map((t) => ({ value: t.id, label: t.name, color: t.color }))]} />
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {(l.interestTags || []).map((tid) => { const def = tagById(tid); return def ? (
@@ -715,9 +759,7 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                     {l.priority ? <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${PRIO[l.priority] || ''}`}>{l.priority}</span> : <span className="text-[#c7c2b6] dark:text-slate-600">—</span>}
                   </td>
                   <td className="px-4 py-3">
-                    <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="tf-sel text-[11.5px] font-bold rounded-full px-2.5 h-7 border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed]">
-                      {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
-                    </select>
+                    <NiceSelect value={stageIdOf(l)} onChange={(v) => onPick(l, v as ClientStageId)} disabled={busyId === l.id} className="h-7 px-2.5 text-[11.5px] font-bold rounded-full" options={(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => ({ value: sid, label: clientStageLabel(businessType, sid) }))} />
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1.5">
@@ -764,9 +806,7 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                       {l.phone && <div className="flex items-center gap-1 mt-2">
                         <a href={`tel:${l.phone}`} className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-3.5 h-3.5" /></a>
                         <a href={`https://wa.me/91${(l.phone || '').replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noopener" className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="WhatsApp"><MessageCircle className="w-3.5 h-3.5 text-emerald-600" /></a>
-                        <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="tf-sel ml-auto text-[10px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-1.5 h-7 max-w-[92px]">
-                          {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
-                        </select>
+                        <span className="ml-auto"><NiceSelect value={stageIdOf(l)} onChange={(v) => onPick(l, v as ClientStageId)} disabled={busyId === l.id} className="h-7 px-2 text-[10px] font-semibold max-w-[104px]" options={(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => ({ value: sid, label: clientStageLabel(businessType, sid) }))} /></span>
                       </div>}
                     </div>
                   ))}
@@ -794,9 +834,7 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
       {/* Lost prompt */}
       {lostFor && (
         <Overlay onClose={() => setLostFor(null)} title={`Mark ${lostFor.name} as Lost`}>
-          <select value={reason} onChange={(e) => setReason(e.target.value)} className="tf-sel field">
-            {LOST_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
+          <div className="mb-2"><NiceSelect value={reason} onChange={setReason} className="w-full h-10 px-3 text-sm" options={LOST_REASONS.map((r) => ({ value: r, label: r }))} /></div>
           <div className="flex gap-2 mt-2">
             <button onClick={() => { onChangeStage(lostFor, 'lost', { reason }); setLostFor(null); }} className="btn-primary">Save</button>
             <button onClick={() => setLostFor(null)} className="btn-ghost">Cancel</button>
@@ -1118,9 +1156,7 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string; clientId?: 
           <div key={i} className="flex items-center gap-2">
             <input value={r.from} onChange={(e) => setFmRows((xs) => xs.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))} placeholder="their field, e.g. mob_no" className="flex-1 min-w-0 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#001d21] px-2.5 py-2 text-sm" />
             <span className="text-[#5b7175]">→</span>
-            <select value={r.to} onChange={(e) => setFmRows((xs) => xs.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} className="tf-sel rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#001d21] px-2.5 py-2 text-sm">
-              <option value="">our field…</option>{FM_TARGETS.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
+            <NiceSelect value={r.to} onChange={(v) => setFmRows((xs) => xs.map((x, j) => (j === i ? { ...x, to: v } : x)))} className="h-10 px-2.5 text-sm" options={[{ value: '', label: 'our field…' }, ...FM_TARGETS.map((t) => ({ value: t, label: t }))]} />
             <button type="button" onClick={() => setFmRows((xs) => xs.filter((_, j) => j !== i))} className="text-[#5b7175] hover:text-rose-500 px-1" aria-label="Remove">✕</button>
           </div>
         ))}
@@ -1268,7 +1304,7 @@ const QuickAddLead: React.FC<{ clientName: string; onCancel: () => void; onSave:
           <label className="grid gap-1"><span className="text-xs font-bold text-[#5b7175] dark:text-slate-400">Phone</span>
             <input value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^0-9+ ]/g, ''))} inputMode="tel" placeholder="Mobile number" className={field} /></label>
           <label className="grid gap-1"><span className="text-xs font-bold text-[#5b7175] dark:text-slate-400">Source</span>
-            <select value={source} onChange={(e) => setSource(e.target.value)} className={field}>{sources.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+            <NiceSelect value={source} onChange={setSource} className="w-full h-10 px-3 text-sm" options={sources.map((s) => ({ value: s, label: s }))} /></label>
         </div>
         <div className="mt-4 flex items-center justify-end gap-2">
           <button onClick={onCancel} className="text-sm font-semibold text-[#5b7175] dark:text-slate-400 px-3 py-2">Cancel</button>
