@@ -207,7 +207,10 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     clientLeads.forEach((l) => { const mo = idx[(l.dateAdded || '').slice(0, 7)]; if (mo) { mo.leads++; if (isConv(l)) mo.conv++; } });
     const maxV = Math.max(1, ...months.map((mo) => mo.leads));
     const recent = [...clientLeads].sort((a, b) => (b.dateAdded || '').localeCompare(a.dateAdded || '')).slice(0, 5);
-    return { months, maxV, recent };
+    const thisM = months[6]?.leads || 0, lastM = months[5]?.leads || 0;
+    const leadDelta = lastM ? Math.round(((thisM - lastM) / lastM) * 100) : (thisM > 0 ? 100 : 0);
+    const convDelta = (() => { const a = months[6]?.conv || 0, b = months[5]?.conv || 0; return b ? Math.round(((a - b) / b) * 100) : (a > 0 ? 100 : 0); })();
+    return { months, maxV, recent, leadDelta, convDelta, leadSpark: months.map((mo) => mo.leads), convSpark: months.map((mo) => mo.conv) };
   }, [clientLeads]);
 
   const [stageBusy, setStageBusy] = useState<string | null>(null);
@@ -298,7 +301,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
         {/* Teal band */}
         <div className="bg-[#001d21] text-[#faf6ed] px-4 md:px-6 py-3 flex items-center gap-3 rounded-b-2xl">
           <span className="text-[11px] md:text-xs font-extrabold tracking-wide text-[#fcb632]">⬢ CLIENT CRM</span>
-          <span className="hidden lg:block text-xs text-[#faf6ed]/55 font-semibold truncate">· {bandName}{!isAll && businessType ? ` · ${businessType}` : ''}</span>
+          <span className="hidden lg:block text-xs text-[#faf6ed]/55 font-semibold truncate">· {bandName}{!isAll ? ` / ${menu.find((x) => x.id === screen)?.label || 'Dashboard'}` : ''}</span>
 
           {/* Search (on list screens, one client selected) */}
           {!isAll && client && searchable && (
@@ -414,10 +417,10 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
 
               {/* KPI row */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-4">
-                <BTile label="Total leads" value={m.total} Icon={Target} />
+                <BTile label="Total leads" value={m.total} Icon={Target} delta={dash.leadDelta} deltaNote=" vs last mo" />
                 <BTile label="Call pending" value={m.callPending} hot={m.callPending > 0} Icon={Phone} />
-                <BTile label={custWord} value={m.converted} Icon={Check} />
-                <BTile label="Business this month" value={loadingExtras ? '…' : inr(m.salesMonth)} accent Icon={BarChart3} />
+                <BTile label={custWord} value={m.converted} Icon={Check} delta={dash.convDelta} deltaNote=" vs last mo" />
+                <BTile label="Business this month" value={loadingExtras ? '…' : inr(m.salesMonth)} accent Icon={BarChart3} spark={dash.convSpark} />
               </div>
 
               {/* Chart + pipeline */}
@@ -505,15 +508,26 @@ const SecLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 );
 
-const BTile: React.FC<{ label: string; value: React.ReactNode; hot?: boolean; Icon?: React.ElementType; accent?: boolean }> = ({ label, value, hot, Icon, accent }) => (
+const BTile: React.FC<{ label: string; value: React.ReactNode; hot?: boolean; Icon?: React.ElementType; accent?: boolean; delta?: number; deltaNote?: string; spark?: number[] }> = ({ label, value, hot, Icon, accent, delta, deltaNote, spark }) => {
+  const sparkMax = spark && spark.length ? Math.max(1, ...spark) : 1;
+  return (
   <div className={`rounded-2xl border shadow-sm p-4 ${hot ? 'border-[#fcb632]/60 bg-[#fcb632]/[0.07] dark:bg-[#fcb632]/10' : accent ? 'border-[#fcb632]/40 bg-gradient-to-br from-[#fff7e6] to-white dark:from-[#0b3b34] dark:to-[#002a2f]' : 'border-black/5 dark:border-white/10 bg-white dark:bg-[#002a2f]'}`}>
     <div className="flex items-center justify-between gap-2">
       <div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">{label}</div>
       {Icon && <span className={`w-7 h-7 rounded-lg grid place-items-center shrink-0 ${accent ? 'bg-[#fcb632]/25' : hot ? 'bg-[#ef4444]/12' : 'bg-[#fcb632]/12'}`}><Icon className={`w-3.5 h-3.5 ${hot ? 'text-[#dc2626]' : 'text-[#c88a00] dark:text-[#fcb632]'}`} /></span>}
     </div>
     <div className={`text-[30px] leading-none font-extrabold mt-2 ${hot ? 'text-[#dc2626] dark:text-[#ff9a8f]' : accent ? 'text-[#a9730f] dark:text-[#fcb632]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{value}</div>
+    {typeof delta === 'number' && (
+      <div className={`mt-2 text-[11.5px] font-bold inline-flex items-center gap-1 ${delta > 0 ? 'text-[#16A34A]' : delta < 0 ? 'text-[#DC2626]' : 'text-[#8a9ca0]'}`}>{delta > 0 ? '▲' : delta < 0 ? '▼' : '—'} {delta !== 0 ? `${Math.abs(delta)}%` : 'flat'}{deltaNote && <span className="font-medium text-[#8a9ca0] dark:text-slate-500">{deltaNote}</span>}</div>
+    )}
+    {spark && spark.length > 0 && (
+      <div className="mt-2.5 flex items-end gap-[3px] h-5">
+        {spark.map((v, i) => <span key={i} className="flex-1 rounded-t-[2px] bg-[#fcb632]/55" style={{ height: `${Math.max(8, (v / sparkMax) * 100)}%` }} />)}
+      </div>
+    )}
   </div>
-);
+  );
+};
 
 const BFunnel: React.FC<{ m: Metrics }> = ({ m }) => {
   const f = m.funnel;
@@ -573,14 +587,25 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
   const autoMatches = untagged.filter((l) => autoTagFor(l, tagDefs));
   const applyAutoTag = () => { if (!onUpdateLead) return; untagged.forEach((l) => { const tid = autoTagFor(l, tagDefs); if (tid) onUpdateLead({ ...l, interestTags: [tid] }); }); };
 
-  const cards = [
-    { b: String(metrics.total), l: 'Total Leads', s: `+${metrics.newToday} today` },
-    { b: String(metrics.callPending), l: 'Call Pending', s: metrics.callPending > 0 ? 'to call' : '—', danger: metrics.callPending > 0 },
-    { b: String(metrics.followToday), l: 'Follow-ups', s: 'today' },
-    { b: String(metrics.apptUpcoming), l: 'Appointments', s: metrics.notVisited > 0 ? `${metrics.notVisited} not visited` : 'upcoming', danger: metrics.notVisited > 0 },
-    { b: String(metrics.converted), l: custWord, s: inr(metrics.salesMonth) },
-    { b: `${metrics.convRate}%`, l: 'Conversion', s: metrics.sources[0] ? `${metrics.sources[0].source} best` : '—' },
-  ];
+  // View + filters + pagination (mockup parity).
+  const [view, setView] = useState<'table' | 'pipeline'>('table');
+  const [stageFilter, setStageFilter] = useState<string>('');
+  const [sourceFilter, setSourceFilter] = useState<string>('');
+  const [page, setPage] = useState(1);
+  const PER = 15;
+  const sourceOptions = Array.from(new Set(leads.map((l) => l.source).filter(Boolean))) as string[];
+  const filtered = shown.filter((l) => (!stageFilter || stageIdOf(l) === stageFilter) && (!sourceFilter || l.source === sourceFilter));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PER));
+  const pageSafe = Math.min(page, pageCount);
+  const paged = view === 'table' ? filtered.slice((pageSafe - 1) * PER, pageSafe * PER) : filtered;
+  const PRIO: Record<string, string> = { Hot: 'bg-[#DC2626]/12 text-[#DC2626]', Warm: 'bg-[#f59e0b]/16 text-[#b5770a]', Cold: 'bg-black/[0.06] dark:bg-white/10 text-[#5b7175] dark:text-slate-400' };
+  const exportCsv = () => {
+    const head = ['Name', 'Phone', 'Source', tagLabel.one, 'Priority', 'Stage', 'Added'];
+    const esc = (s: string) => `"${String(s || '').replace(/"/g, '""')}"`;
+    const rows = filtered.map((l) => [l.name, l.phone || '', l.source || '', (l.interestTags || []).map((t) => tagById(t)?.name).filter(Boolean).join(' / '), l.priority || '', clientStageLabel(businessType, stageIdOf(l)), niceDate(l.dateAdded)].map(esc).join(','));
+    const blob = new Blob([[head.map(esc).join(','), ...rows].join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'leads.csv'; a.click(); URL.revokeObjectURL(a.href);
+  };
   const onPick = (l: Lead, to: ClientStageId) => {
     if (to === 'converted') { setConvertFor(l); setAmt(''); setDt(todayKey()); setItem(''); return; }
     if (to === 'lost') { setLostFor(l); setReason(LOST_REASONS[0]); return; }
@@ -600,6 +625,23 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
           <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white">Leads</h1>
           <p className="text-[12.5px] text-[#5b7175] dark:text-slate-400 font-medium mt-0.5">{metrics.total} leads{metrics.callPending > 0 ? ` · ${metrics.callPending} need a call` : ''}</p>
         </div>
+        <div className="inline-flex rounded-xl bg-white dark:bg-[#002a2f] border border-black/10 dark:border-white/15 p-0.5 shadow-sm">
+          <button type="button" onClick={() => setView('table')} className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold ${view === 'table' ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#5b7175] dark:text-slate-400'}`}>Table</button>
+          <button type="button" onClick={() => setView('pipeline')} className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold ${view === 'pipeline' ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#5b7175] dark:text-slate-400'}`}>Pipeline</button>
+        </div>
+      </div>
+      {/* Toolbar: stage + source filters, export */}
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <select value={stageFilter} onChange={(e) => { setStageFilter(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5">
+          <option value="">All stages</option>
+          {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
+        </select>
+        <select value={sourceFilter} onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5 max-w-[160px]">
+          <option value="">All sources</option>
+          {sourceOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        {(stageFilter || sourceFilter) && <button type="button" onClick={() => { setStageFilter(''); setSourceFilter(''); setPage(1); }} className="h-9 px-3 rounded-lg text-[12px] font-bold text-[#5b7175] dark:text-slate-400 bg-black/5 dark:bg-white/5">Clear ✕</button>}
+        <button type="button" onClick={exportCsv} className="ml-auto h-9 inline-flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-bold text-[#001d21] dark:text-[#faf6ed] px-3"><BarChart3 className="w-3.5 h-3.5" /> Export</button>
       </div>
       {activeTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -616,21 +658,23 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
           )}
         </div>
       )}
+      {view === 'table' ? (
       <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left">
+          <table className="w-full min-w-[860px] text-left">
             <thead>
               <tr className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#8a9ca0] dark:text-slate-500 border-b border-black/5 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02]">
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Source</th>
                 <th className="px-4 py-3">{tagLabel.one}</th>
+                <th className="px-4 py-3">Priority</th>
                 <th className="px-4 py-3">Stage</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {shown.map((l) => (
+              {paged.map((l) => (
                 <tr key={l.id} className="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.015] dark:hover:bg-white/[0.02]">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -656,6 +700,9 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                     )}
                   </td>
                   <td className="px-4 py-3">
+                    {l.priority ? <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${PRIO[l.priority] || ''}`}>{l.priority}</span> : <span className="text-[#c7c2b6] dark:text-slate-600">—</span>}
+                  </td>
+                  <td className="px-4 py-3">
                     <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="text-[11.5px] font-bold rounded-full px-2.5 h-7 border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed]">
                       {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
                     </select>
@@ -669,14 +716,55 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                   </td>
                 </tr>
               ))}
-              {shown.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-[#8a9ca0] dark:text-slate-500">No leads{tagFilter ? ' for this filter' : ' yet'}.</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-[#8a9ca0] dark:text-slate-500">No leads{tagFilter || stageFilter || sourceFilter ? ' for this filter' : ' yet'}.</td></tr>}
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between px-4 py-3 border-t border-black/5 dark:border-white/10 text-[12px] text-[#8a9ca0] dark:text-slate-500 font-medium">
-          <span>Showing {shown.length} of {leads.length}</span>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-black/5 dark:border-white/10 text-[12px] text-[#8a9ca0] dark:text-slate-500 font-medium">
+          <span>Showing {filtered.length === 0 ? 0 : (pageSafe - 1) * PER + 1}–{Math.min(pageSafe * PER, filtered.length)} of {filtered.length}</span>
+          {pageCount > 1 && (
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => setPage(Math.max(1, pageSafe - 1))} disabled={pageSafe <= 1} className="w-7 h-7 grid place-items-center rounded-lg bg-black/5 dark:bg-white/5 disabled:opacity-40">‹</button>
+              {Array.from({ length: pageCount }).slice(0, 5).map((_, i) => <button key={i} type="button" onClick={() => setPage(i + 1)} className={`w-7 h-7 grid place-items-center rounded-lg font-bold ${pageSafe === i + 1 ? 'bg-[#fcb632] text-[#001d21]' : 'bg-black/5 dark:bg-white/5'}`}>{i + 1}</button>)}
+              {pageCount > 5 && <span className="px-1">… {pageCount}</span>}
+              <button type="button" onClick={() => setPage(Math.min(pageCount, pageSafe + 1))} disabled={pageSafe >= pageCount} className="w-7 h-7 grid place-items-center rounded-lg bg-black/5 dark:bg-white/5 disabled:opacity-40">›</button>
+            </div>
+          )}
         </div>
       </div>
+      ) : (
+        /* Pipeline (kanban) view */
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+          {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((id) => {
+            const col = filtered.filter((l) => stageIdOf(l) === id);
+            return (
+              <div key={id} className="rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/5 dark:border-white/10 p-2">
+                <div className="px-1 pb-2 flex items-center justify-between gap-1">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#001d21] dark:text-[#faf6ed] truncate">{clientStageLabel(businessType, id)}</span>
+                  <span className="text-[10px] font-bold text-[#5b7175] dark:text-slate-400 shrink-0">{col.length}</span>
+                </div>
+                <div className="space-y-2">
+                  {col.map((l) => (
+                    <div key={l.id} className="rounded-xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 p-2.5">
+                      <div className="text-xs font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{l.name}</div>
+                      <div className="text-[10px] text-[#5b7175] dark:text-slate-400 truncate">{l.source || '—'}</div>
+                      {l.priority && <span className={`inline-block mt-1.5 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${PRIO[l.priority] || ''}`}>{l.priority}</span>}
+                      {l.phone && <div className="flex items-center gap-1 mt-2">
+                        <a href={`tel:${l.phone}`} className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-3.5 h-3.5" /></a>
+                        <a href={`https://wa.me/91${(l.phone || '').replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noopener" className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="WhatsApp"><MessageCircle className="w-3.5 h-3.5 text-emerald-600" /></a>
+                        <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="ml-auto text-[10px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-1.5 h-7 max-w-[92px]">
+                          {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
+                        </select>
+                      </div>}
+                    </div>
+                  ))}
+                  {col.length === 0 && <p className="text-[10px] text-[#5b7175] dark:text-slate-500 px-1 py-2">—</p>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Convert prompt */}
       {convertFor && (
@@ -806,40 +894,44 @@ const BookingsScreen: React.FC<{ leads: Lead[]; businessType: string }> = ({ lea
   const missed = booked.filter((x) => x.date < tKey && !isConv(x.l));
   const done = booked.filter((x) => isConv(x.l));
 
-  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4';
-  const Row: React.FC<{ x: { l: Lead; date: string } }> = ({ x }) => (
-    <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm px-3.5 py-3">
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{x.l.name}</div>
-        <div className="text-[11px] text-[#5b7175] dark:text-slate-400 truncate">{x.l.source || '—'}{x.l.phone ? ` · ${x.l.phone}` : ''}</div>
-      </div>
-      <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#fcb632]/15 text-[#8a6410] dark:text-[#fcb632] shrink-0">{niceDate(x.date)}</span>
-      <ContactBtns phone={x.l.phone} />
-    </div>
-  );
-  const Section: React.FC<{ title: string; items: { l: Lead; date: string }[]; danger?: boolean; empty: string }> = ({ title, items, danger, empty }) => (
-    <div>
-      <p className={`text-[11px] font-extrabold uppercase tracking-wide mb-2 ${danger ? 'text-[#b42121] dark:text-[#ffc9c9]' : 'text-[#5b7175] dark:text-slate-400'}`}>{title} · {items.length}</p>
-      {items.length === 0 ? <p className="text-sm text-[#5b7175] dark:text-slate-500 pb-1">{empty}</p> : <div className="space-y-2">{items.map((x) => <Row key={x.l.id} x={x} />)}</div>}
-    </div>
-  );
-
+  const rows: { l: Lead; date: string; status: 'Today' | 'Missed' | 'Upcoming' | 'Done' }[] = [
+    ...today.map((x) => ({ ...x, status: 'Today' as const })),
+    ...missed.map((x) => ({ ...x, status: 'Missed' as const })),
+    ...upcoming.map((x) => ({ ...x, status: 'Upcoming' as const })),
+    ...done.map((x) => ({ ...x, status: 'Done' as const })),
+  ];
+  const STAT: Record<string, string> = { Today: 'bg-[#f59e0b]/16 text-[#b5770a]', Missed: 'bg-[#DC2626]/12 text-[#DC2626]', Upcoming: 'bg-[#2563EB]/12 text-[#2563EB]', Done: 'bg-[#16A34A]/14 text-[#16A34A]' };
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className={kpi}><div className="text-xl font-black text-[#001d21] dark:text-[#faf6ed]">{today.length}</div><div className="text-[10px] font-bold mt-0.5">Today</div></div>
-        <div className={kpi}><div className="text-xl font-black text-[#001d21] dark:text-[#faf6ed]">{upcoming.length}</div><div className="text-[10px] font-bold mt-0.5">Upcoming</div></div>
-        <div className={kpi}><div className={`text-xl font-black ${missed.length ? 'text-[#ef4444]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{missed.length}</div><div className="text-[10px] font-bold mt-0.5">Missed</div></div>
+    <div className="max-w-4xl mx-auto">
+      <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white mb-4 capitalize">{word.many}</h1>
+      <div className="grid grid-cols-3 gap-3.5 mb-4">
+        <BTile label="Today" value={today.length} Icon={Calendar} />
+        <BTile label="Upcoming" value={upcoming.length} Icon={ListChecks} />
+        <BTile label="Missed / not visited" value={missed.length} hot={missed.length > 0} Icon={AlertTriangle} />
       </div>
       {booked.length === 0 ? (
-        <EmptyState title={`No ${word.many.toLowerCase()} yet`} sub={`When a lead gets ${word.one.toLowerCase()} date (set in the portal or by you), it shows here grouped by day.`} />
+        <EmptyState title={`No ${word.many.toLowerCase()} yet`} sub={`When a lead gets ${word.one.toLowerCase()} date (set in the portal or by you), it shows here.`} />
       ) : (
-        <>
-          <Section title={`Today's ${word.many.toLowerCase()}`} items={today} empty={`No ${word.many.toLowerCase()} today.`} />
-          <Section title="Missed — call back" items={missed} danger empty="Nothing missed. 👍" />
-          <Section title="Upcoming" items={upcoming} empty="Nothing scheduled ahead." />
-          <Section title="Completed" items={done} empty="None completed yet." />
-        </>
+        <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left">
+              <thead><tr className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#8a9ca0] dark:text-slate-500 border-b border-black/5 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02]">
+                <th className="px-4 py-3">Date</th><th className="px-4 py-3">Name</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Contact</th>
+              </tr></thead>
+              <tbody>
+                {rows.map((x) => (
+                  <tr key={x.l.id} className="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.015] dark:hover:bg-white/[0.02]">
+                    <td className="px-4 py-3 font-bold text-[13px] text-[#a9730f] dark:text-[#fcb632] whitespace-nowrap">{niceDate(x.date)}</td>
+                    <td className="px-4 py-3 font-semibold text-[13px] text-[#001d21] dark:text-[#faf6ed]">{x.l.name}</td>
+                    <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7]">{x.l.source || '—'}</td>
+                    <td className="px-4 py-3"><span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${STAT[x.status]}`}>{x.status}</span></td>
+                    <td className="px-4 py-3"><div className="flex justify-end"><ContactBtns phone={x.l.phone} /></div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -861,42 +953,43 @@ const FollowupsScreen: React.FC<{ leads: Lead[] }> = ({ leads }) => {
   const today = items.filter((x) => x.day === tKey);
   const upcoming = items.filter((x) => x.day > tKey);
 
-  const kpi = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4';
-  const Row: React.FC<{ x: { l: Lead; when: string } }> = ({ x }) => {
-    const note = lastNote(x.l);
-    return (
-      <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm px-3.5 py-3">
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{x.l.name}</div>
-          <div className="text-[11px] text-[#5b7175] dark:text-slate-400 truncate">{note ? note : (x.l.source || '—')}</div>
-        </div>
-        <span className="text-[11px] font-semibold text-[#5b7175] dark:text-slate-400 shrink-0">{niceWhen(x.when)}</span>
-        <ContactBtns phone={x.l.phone} />
-      </div>
-    );
-  };
-  const Section: React.FC<{ title: string; items: { l: Lead; when: string }[]; danger?: boolean; empty: string }> = ({ title, items, danger, empty }) => (
-    <div>
-      <p className={`text-[11px] font-extrabold uppercase tracking-wide mb-2 ${danger ? 'text-[#b42121] dark:text-[#ffc9c9]' : 'text-[#5b7175] dark:text-slate-400'}`}>{title} · {items.length}</p>
-      {items.length === 0 ? <p className="text-sm text-[#5b7175] dark:text-slate-500 pb-1">{empty}</p> : <div className="space-y-2">{items.map((x) => <Row key={x.l.id} x={x} />)}</div>}
-    </div>
-  );
-
+  const rows: { l: Lead; when: string; status: 'Overdue' | 'Today' | 'Upcoming' }[] = [
+    ...overdue.map((x) => ({ ...x, status: 'Overdue' as const })),
+    ...today.map((x) => ({ ...x, status: 'Today' as const })),
+    ...upcoming.map((x) => ({ ...x, status: 'Upcoming' as const })),
+  ];
+  const STAT: Record<string, string> = { Overdue: 'bg-[#DC2626]/12 text-[#DC2626]', Today: 'bg-[#f59e0b]/16 text-[#b5770a]', Upcoming: 'bg-[#2563EB]/12 text-[#2563EB]' };
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className={kpi}><div className={`text-xl font-black ${overdue.length ? 'text-[#ef4444]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{overdue.length}</div><div className="text-[10px] font-bold mt-0.5">Overdue</div></div>
-        <div className={kpi}><div className="text-xl font-black text-[#001d21] dark:text-[#faf6ed]">{today.length}</div><div className="text-[10px] font-bold mt-0.5">Today</div></div>
-        <div className={kpi}><div className="text-xl font-black text-[#001d21] dark:text-[#faf6ed]">{upcoming.length}</div><div className="text-[10px] font-bold mt-0.5">Upcoming</div></div>
+    <div className="max-w-4xl mx-auto">
+      <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white mb-4">Follow-ups</h1>
+      <div className="grid grid-cols-3 gap-3.5 mb-4">
+        <BTile label="Overdue" value={overdue.length} hot={overdue.length > 0} Icon={AlertTriangle} />
+        <BTile label="Today" value={today.length} Icon={ListChecks} />
+        <BTile label="Upcoming" value={upcoming.length} Icon={Calendar} />
       </div>
       {items.length === 0 ? (
         <EmptyState title="No follow-ups scheduled" sub="When a lead has a next follow-up date (set in the portal or on the lead), it shows here as a to-do list." />
       ) : (
-        <>
-          <Section title="Overdue — do first" items={overdue} danger empty="Nothing overdue. 👍" />
-          <Section title="Today" items={today} empty="Nothing due today." />
-          <Section title="Upcoming" items={upcoming} empty="Nothing ahead." />
-        </>
+        <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left">
+              <thead><tr className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#8a9ca0] dark:text-slate-500 border-b border-black/5 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02]">
+                <th className="px-4 py-3">Lead</th><th className="px-4 py-3">Note</th><th className="px-4 py-3">When</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Contact</th>
+              </tr></thead>
+              <tbody>
+                {rows.map((x) => (
+                  <tr key={x.l.id} className="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.015] dark:hover:bg-white/[0.02]">
+                    <td className="px-4 py-3 font-semibold text-[13px] text-[#001d21] dark:text-[#faf6ed]">{x.l.name}</td>
+                    <td className="px-4 py-3 text-[12.5px] text-[#5b7175] dark:text-slate-400 max-w-[220px] truncate">{lastNote(x.l) || x.l.source || '—'}</td>
+                    <td className="px-4 py-3 text-[12.5px] text-[#333] dark:text-[#cdd8d7] whitespace-nowrap">{niceWhen(x.when)}</td>
+                    <td className="px-4 py-3"><span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${STAT[x.status]}`}>{x.status}</span></td>
+                    <td className="px-4 py-3"><div className="flex justify-end"><ContactBtns phone={x.l.phone} /></div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -908,6 +1001,14 @@ const roleColor = (role: string) => {
   if (r.includes('owner') || r.includes('admin')) return 'bg-[#fcb632] text-[#001d21]';
   if (r.includes('manager')) return 'bg-[#001d21] text-[#faf6ed] dark:bg-white/15 dark:text-[#faf6ed]';
   return 'bg-black/5 dark:bg-white/10 text-[#001d21] dark:text-[#faf6ed]';
+};
+const roleCanDo = (role: string) => {
+  const r = (role || '').toLowerCase();
+  if (r.includes('owner') || r.includes('admin')) return 'Everything';
+  if (r.includes('manager')) return 'All leads · add/edit · change stage';
+  if (r.includes('reception')) return 'Add leads · mark visits';
+  if (r.includes('site')) return 'Assigned visits only';
+  return 'Own leads only';
 };
 const TeamScreen: React.FC<{ members: { name: string; phone: string; role: string }[]; loading: boolean; clientName: string }> = ({ members, loading, clientName }) => (
   <div className="max-w-3xl mx-auto">
@@ -925,8 +1026,8 @@ const TeamScreen: React.FC<{ members: { name: string; phone: string; role: strin
               <thead>
                 <tr className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#8a9ca0] dark:text-slate-500 border-b border-black/5 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02]">
                   <th className="px-4 py-3">Member</th>
-                  <th className="px-4 py-3">Phone</th>
                   <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Can do</th>
                   <th className="px-4 py-3 text-right">Contact</th>
                 </tr>
               </thead>
@@ -938,11 +1039,11 @@ const TeamScreen: React.FC<{ members: { name: string; phone: string; role: strin
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#001d21] text-[#faf6ed] font-bold text-xs shrink-0">{(mem.name || '?').slice(0, 1).toUpperCase()}</span>
-                          <span className="font-semibold text-[13px] text-[#001d21] dark:text-[#faf6ed] truncate">{mem.name || 'Unnamed'}</span>
+                          <div className="min-w-0"><div className="font-semibold text-[13px] text-[#001d21] dark:text-[#faf6ed] truncate">{mem.name || 'Unnamed'}</div><div className="text-[11px] text-[#8a9ca0] dark:text-slate-500">{mem.phone || '—'}</div></div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7] whitespace-nowrap">{mem.phone || '—'}</td>
                       <td className="px-4 py-3"><span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${roleColor(mem.role)}`}>{mem.role || 'Staff'}</span></td>
+                      <td className="px-4 py-3 text-[12.5px] text-[#5b7175] dark:text-slate-400">{roleCanDo(mem.role)}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
                           {mem.phone && <a href={`tel:${mem.phone}`} className="w-8 h-8 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 grid place-items-center" title="Call"><Phone className="w-4 h-4 text-[#001d21] dark:text-[#cdd8d7]" /></a>}
@@ -956,7 +1057,14 @@ const TeamScreen: React.FC<{ members: { name: string; phone: string; role: strin
             </table>
           </div>
         </div>
-        <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-4">Team is managed inside the client&rsquo;s portal. This is a read-only view.</p>
+        <div className="mt-4 rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div className="font-bold text-[13.5px] text-[#001d21] dark:text-[#faf6ed]">Seats: {members.length} member{members.length === 1 ? '' : 's'}</div>
+            <div className="text-[12px] text-[#5b7175] dark:text-slate-400 mt-0.5">Admin + 2 members free, then ₹499 / member / month.</div>
+          </div>
+          <span className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-[#fcb632]/15 text-[#a9730f] dark:text-[#fcb632]">Managed in portal</span>
+        </div>
+        <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-3">Team is managed inside the client&rsquo;s portal. This is a read-only view.</p>
       </>
     )}
   </div>
