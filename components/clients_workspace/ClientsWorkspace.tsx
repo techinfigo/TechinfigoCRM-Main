@@ -276,7 +276,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
         </div>
         {/* Client card */}
         {!isAll && client && (
-          <button onClick={() => { setBellOpen(false); setPickOpen((v) => !v); }} title={client.name} className="m-2 md:m-3 flex items-center gap-2.5 rounded-xl bg-[#002a2f] border border-white/[0.07] px-2.5 py-2 text-left hover:bg-[#033239] transition">
+          <button onClick={() => { setBellOpen(false); setPickOpen((v) => !v); }} title={client.name} className="m-2 md:m-3 flex items-center gap-2.5 rounded-xl bg-[#002a2f] px-2.5 py-2 text-left hover:bg-[#033239] transition focus:outline-none focus-visible:outline-none">
             <span className="w-8 h-8 md:w-[34px] md:h-[34px] rounded-[9px] bg-[#fcb632] text-[#001d21] grid place-items-center font-black text-[13px] shrink-0 mx-auto md:mx-0">{client.name.charAt(0).toUpperCase()}</span>
             <span className={`${railLbl} min-w-0 flex-1`}>
               <span className="block text-[13px] font-bold leading-tight truncate text-white">{client.name}</span>
