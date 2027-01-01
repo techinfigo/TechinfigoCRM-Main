@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDismiss } from '../../hooks/useDismiss';
-import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
+import { Home, Target, Users, Calendar, BarChart3, Settings as SettingsIcon, ListChecks, Phone, Sun, Moon, ArrowLeft, ChevronDown, ChevronLeft, AlertTriangle, Loader2, MessageCircle, RefreshCw, Trash2, ShieldCheck, Check, X, Lock } from 'lucide-react';
 import type { Client, Lead, InterestTag } from '../../types';
 import { getClientExtras, adminSetLeadStage, clientStageLabel, CLIENT_STAGE_IDS, LOST_REASONS, getPortalWebhook, setPortalRolePerms, setPortalRoleStages, setPortalFieldMap, emptyPortalTrash, type ClientExtras, type ClientStageId, type ClientCustomer } from '../../services/portal';
 import { ClientPortalTab } from '../clients/ClientPortalTab';
@@ -117,6 +117,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
   const [extras, setExtras] = useState<ClientExtras | null>(null);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(true);
   // J1: close the band menus on outside tap / Escape / scroll.
   const bellRef = useRef<HTMLDivElement>(null);
   const pickRef = useRef<HTMLDivElement>(null);
@@ -251,48 +252,53 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
   const shownLeads = q ? clientLeads.filter((l) => (l.name || '').toLowerCase().includes(q) || (l.phone || '').toLowerCase().includes(q) || (l.source || '').toLowerCase().includes(q)) : clientLeads;
   const shownCustomers = q ? (extras?.customers || []).filter((c) => (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q)) : (extras?.customers || []);
   const searchable = ['leads', 'customers', 'bookings', 'followups'].includes(screen);
+  const railLbl = railOpen ? 'hidden md:block' : 'hidden';          // show labels only when rail open
+  const railCnt = railOpen ? 'hidden md:grid' : 'hidden';           // show counts only when rail open
 
   return (
     <div className="fixed inset-0 z-40 flex font-sans bg-[#f1efe6] dark:bg-[#001418] text-[#001d21] dark:text-[#faf6ed]">
       {/* Left rail */}
-      <aside className="w-[64px] md:w-[208px] shrink-0 bg-[#001d21] text-[#faf6ed] flex flex-col">
+      <aside className={`w-[64px] ${railOpen ? 'md:w-[208px]' : 'md:w-[64px]'} shrink-0 bg-[#001d21] text-[#faf6ed] flex flex-col transition-[width] duration-200`}>
         <div className="h-14 flex items-center gap-2 px-3 md:px-4 border-b border-white/10">
           <span className="relative grid place-items-center w-6 h-6 rounded-full border-2 border-[#fcb632] shrink-0"><span className="absolute top-[3px] w-[2px] h-2 bg-[#fcb632] rounded" /></span>
-          <span className="hidden md:block font-black text-sm tracking-tight">TECH<span className="text-[#fcb632]">INFIGO</span></span>
+          <span className={`${railLbl} font-black text-sm tracking-tight`}>TECH<span className="text-[#fcb632]">INFIGO</span></span>
+          <button onClick={() => setRailOpen((v) => !v)} title={railOpen ? 'Collapse menu' : 'Expand menu'} className="hidden md:grid ml-auto place-items-center w-6 h-6 rounded-md text-[#faf6ed]/50 hover:bg-white/10">
+            <ChevronLeft className={`w-4 h-4 transition-transform ${railOpen ? '' : 'rotate-180'}`} />
+          </button>
         </div>
         {/* Client card */}
         {!isAll && client && (
-          <button onClick={() => { setBellOpen(false); setPickOpen((v) => !v); }} className="m-2 md:m-3 flex items-center gap-2.5 rounded-xl bg-[#002a2f] border border-white/[0.07] px-2.5 py-2 text-left hover:bg-[#033239] transition">
-            <span className="w-8 h-8 md:w-[34px] md:h-[34px] rounded-[9px] bg-[#fcb632] text-[#001d21] grid place-items-center font-black text-[13px] shrink-0">{client.name.charAt(0).toUpperCase()}</span>
-            <span className="hidden md:block min-w-0 flex-1">
+          <button onClick={() => { setBellOpen(false); setPickOpen((v) => !v); }} title={client.name} className="m-2 md:m-3 flex items-center gap-2.5 rounded-xl bg-[#002a2f] border border-white/[0.07] px-2.5 py-2 text-left hover:bg-[#033239] transition">
+            <span className="w-8 h-8 md:w-[34px] md:h-[34px] rounded-[9px] bg-[#fcb632] text-[#001d21] grid place-items-center font-black text-[13px] shrink-0 mx-auto md:mx-0">{client.name.charAt(0).toUpperCase()}</span>
+            <span className={`${railLbl} min-w-0 flex-1`}>
               <span className="block text-[13px] font-bold leading-tight truncate text-white">{client.name}</span>
               <span className="block text-[10.5px] text-[#faf6ed]/50 capitalize truncate">{businessType} · Agra</span>
             </span>
-            <ChevronDown className="hidden md:block w-3.5 h-3.5 text-[#faf6ed]/40 shrink-0" />
+            <ChevronDown className={`${railLbl} w-3.5 h-3.5 text-[#faf6ed]/40 shrink-0`} />
           </button>
         )}
         <nav className="flex-1 py-1.5 overflow-y-auto">
           {(['Main', 'Manage', 'Settings'] as const).map((grp) => (
             <div key={grp}>
-              <div className="hidden md:block text-[10px] font-bold tracking-wider uppercase text-[#faf6ed]/35 px-5 pt-3.5 pb-1.5">{grp}</div>
+              <div className={`${railLbl} text-[10px] font-bold tracking-wider uppercase text-[#faf6ed]/35 px-5 pt-3.5 pb-1.5`}>{grp}</div>
               {menu.filter((x) => x.group === grp).map(({ id, label, Icon, ready }) => {
                 const counts: Partial<Record<Screen, number>> = { leads: clientLeads.length, customers: (extras?.customers || []).length, bookings: m.apptToday, followups: m.followToday };
                 const c = counts[id];
                 return (
                   <button key={id} onClick={() => setScreen(id)} title={label}
-                    className={`relative w-full flex items-center gap-3 px-3 md:px-5 h-[38px] text-[13px] font-medium transition
+                    className={`relative w-full flex items-center gap-3 px-3 ${railOpen ? 'md:px-5' : 'md:px-3 md:justify-center'} h-[38px] text-[13px] font-medium transition
                       ${screen === id ? 'bg-[#fcb632] text-[#001d21] font-bold' : 'text-[#faf6ed]/80 hover:bg-white/5'}`}>
                     <Icon className="w-[17px] h-[17px] shrink-0" />
-                    <span className="hidden md:block truncate flex-1">{label}{!ready && <span className="ml-1 text-[9px] opacity-60">soon</span>}</span>
-                    {typeof c === 'number' && c > 0 && <span className={`hidden md:grid place-items-center text-[11px] font-bold px-2 rounded-full ${screen === id ? 'bg-[#001d21]/15 text-[#001d21]' : 'bg-white/8 text-[#faf6ed]/60'}`}>{c}</span>}
+                    <span className={`${railLbl} truncate flex-1`}>{label}{!ready && <span className="ml-1 text-[9px] opacity-60">soon</span>}</span>
+                    {typeof c === 'number' && c > 0 && <span className={`${railCnt} place-items-center text-[11px] font-bold px-2 rounded-full ${screen === id ? 'bg-[#001d21]/15 text-[#001d21]' : 'bg-white/8 text-[#faf6ed]/60'}`}>{c}</span>}
                   </button>
                 );
               })}
             </div>
           ))}
         </nav>
-        <button onClick={onBackToAgency} className="flex items-center gap-2 px-3 md:px-5 h-12 text-xs font-semibold text-[#faf6ed]/70 hover:bg-white/5 border-t border-white/10">
-          <ArrowLeft className="w-4 h-4 shrink-0" /><span className="hidden md:block">Back to My Agency</span>
+        <button onClick={onBackToAgency} title="Back to My Agency" className={`flex items-center gap-2 px-3 ${railOpen ? 'md:px-5' : 'md:px-3 md:justify-center'} h-12 text-xs font-semibold text-[#faf6ed]/70 hover:bg-white/5 border-t border-white/10`}>
+          <ArrowLeft className="w-4 h-4 shrink-0" /><span className={railLbl}>Back to My Agency</span>
         </button>
       </aside>
 
@@ -395,7 +401,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
             <ComingSoon label={menu.find((x) => x.id === screen)?.label || ''} client={client.name} />
           ) : (
             /* J2: premium Clients dashboard (Option B — command grid). Same data, polished look. */
-            <div className="max-w-5xl mx-auto">
+            <div className="w-full">
               {/* Header band */}
               <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
                 <div className="flex items-center gap-3.5">
@@ -619,28 +625,26 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
   const pctOf = (id: ClientStageId): number => (f.total ? Math.round((reachedOf(id) / f.total) * 100) : 0);
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex items-end justify-between gap-3 flex-wrap mb-4">
-        <div>
-          <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white">Leads</h1>
-          <p className="text-[12.5px] text-[#5b7175] dark:text-slate-400 font-medium mt-0.5">{metrics.total} leads{metrics.callPending > 0 ? ` · ${metrics.callPending} need a call` : ''}</p>
-        </div>
-        <div className="inline-flex rounded-xl bg-white dark:bg-[#002a2f] border border-black/10 dark:border-white/15 p-0.5 shadow-sm">
+    <div className="w-full">
+      <div className="mb-4">
+        <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white">Leads</h1>
+        <p className="text-[12.5px] text-[#5b7175] dark:text-slate-400 font-medium mt-0.5">{metrics.total} leads{metrics.callPending > 0 ? ` · ${metrics.callPending} need a call` : ''}</p>
+      </div>
+      {/* Toolbar: view toggle + filters + export, one horizontal row */}
+      <div className="flex flex-nowrap items-center gap-2 mb-3 overflow-x-auto">
+        <div className="inline-flex rounded-xl bg-white dark:bg-[#002a2f] border border-black/10 dark:border-white/15 p-0.5 shadow-sm shrink-0">
           <button type="button" onClick={() => setView('table')} className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold ${view === 'table' ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#5b7175] dark:text-slate-400'}`}>Table</button>
           <button type="button" onClick={() => setView('pipeline')} className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold ${view === 'pipeline' ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#5b7175] dark:text-slate-400'}`}>Pipeline</button>
         </div>
-      </div>
-      {/* Toolbar: stage + source filters, export */}
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <select value={stageFilter} onChange={(e) => { setStageFilter(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5">
+        <select value={stageFilter} onChange={(e) => { setStageFilter(e.target.value); setPage(1); }} className="h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5">
           <option value="">All stages</option>
           {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
         </select>
-        <select value={sourceFilter} onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5 max-w-[160px]">
+        <select value={sourceFilter} onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }} className="h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5 max-w-[160px]">
           <option value="">All sources</option>
           {sourceOptions.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        {(stageFilter || sourceFilter) && <button type="button" onClick={() => { setStageFilter(''); setSourceFilter(''); setPage(1); }} className="h-9 px-3 rounded-lg text-[12px] font-bold text-[#5b7175] dark:text-slate-400 bg-black/5 dark:bg-white/5">Clear ✕</button>}
+        {(stageFilter || sourceFilter) && <button type="button" onClick={() => { setStageFilter(''); setSourceFilter(''); setPage(1); }} className="h-9 shrink-0 px-3 rounded-lg text-[12px] font-bold text-[#5b7175] dark:text-slate-400 bg-black/5 dark:bg-white/5">Clear ✕</button>}
         <button type="button" onClick={exportCsv} className="ml-auto h-9 inline-flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-bold text-[#001d21] dark:text-[#faf6ed] px-3"><BarChart3 className="w-3.5 h-3.5" /> Export</button>
       </div>
       {activeTags.length > 0 && (
@@ -810,7 +814,7 @@ const CustomersScreen: React.FC<{ customers: ClientCustomer[]; custWord: string;
   const totalVal = sorted.reduce((t, c) => t + (c.total || 0), 0);
   const avg = sorted.length ? Math.round(totalVal / sorted.length) : 0;
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="w-full">
       <div className="flex items-end justify-between gap-3 flex-wrap mb-4">
         <div>
           <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white">{custWord}</h1>
@@ -902,7 +906,7 @@ const BookingsScreen: React.FC<{ leads: Lead[]; businessType: string }> = ({ lea
   ];
   const STAT: Record<string, string> = { Today: 'bg-[#f59e0b]/16 text-[#b5770a]', Missed: 'bg-[#DC2626]/12 text-[#DC2626]', Upcoming: 'bg-[#2563EB]/12 text-[#2563EB]', Done: 'bg-[#16A34A]/14 text-[#16A34A]' };
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="w-full">
       <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white mb-4 capitalize">{word.many}</h1>
       <div className="grid grid-cols-3 gap-3.5 mb-4">
         <BTile label="Today" value={today.length} Icon={Calendar} />
@@ -960,7 +964,7 @@ const FollowupsScreen: React.FC<{ leads: Lead[] }> = ({ leads }) => {
   ];
   const STAT: Record<string, string> = { Overdue: 'bg-[#DC2626]/12 text-[#DC2626]', Today: 'bg-[#f59e0b]/16 text-[#b5770a]', Upcoming: 'bg-[#2563EB]/12 text-[#2563EB]' };
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="w-full">
       <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white mb-4">Follow-ups</h1>
       <div className="grid grid-cols-3 gap-3.5 mb-4">
         <BTile label="Overdue" value={overdue.length} hot={overdue.length > 0} Icon={AlertTriangle} />
@@ -1011,7 +1015,7 @@ const roleCanDo = (role: string) => {
   return 'Own leads only';
 };
 const TeamScreen: React.FC<{ members: { name: string; phone: string; role: string }[]; loading: boolean; clientName: string }> = ({ members, loading, clientName }) => (
-  <div className="max-w-3xl mx-auto">
+  <div className="w-full">
     <div className="flex items-center justify-between mb-3">
       <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400">Team · {members.length}</p>
       {loading && <Loader2 className="w-4 h-4 animate-spin text-[#5b7175]" />}
@@ -1167,7 +1171,7 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string; clientId?: 
   );
 
   if (leads.length === 0) return (
-    <div className="max-w-3xl mx-auto">
+    <div className="w-full">
       {webhookCard}
       {clientId && fieldMapCard}
       <EmptyState title="No leads yet" sub="Connect a source above and send a test. When leads come in, this shows which sources bring the most and which convert best." />
@@ -1175,7 +1179,7 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string; clientId?: 
   );
 
   return (
-    <div className="max-w-3xl mx-auto">
+    <div className="w-full">
       {webhookCard}
       {clientId && fieldMapCard}
       <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">Where leads come from · {rows.length} source{rows.length === 1 ? '' : 's'}</p>
@@ -1326,7 +1330,7 @@ const ReportsScreen: React.FC<{ metrics: Metrics; businessType: string; custWord
 
   const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm px-4 py-4';
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
+    <div className="w-full space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400">Monthly report</p>
@@ -1425,7 +1429,7 @@ const SettingsScreen: React.FC<{ client: Client; businessType: string; stageV2: 
   );
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
+    <div className="w-full space-y-5">
       <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-5">
         <div className="flex items-center justify-between mb-1">
           <h2 className="text-lg font-black text-[#001d21] dark:text-[#faf6ed]">{client.name}</h2>
@@ -1634,7 +1638,7 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
+    <div className="w-full space-y-5">
       <div className="flex items-center gap-2">
         <ShieldCheck className="w-5 h-5 text-[#fcb632]" />
         <div>
@@ -1802,7 +1806,7 @@ const AccessScreen: React.FC<{ client: Client; businessType: string; members: { 
 };
 
 const AllClientsLanding: React.FC<{ clients: Client[]; clientLeads: Lead[]; onSelectClient: (id: string) => void; custWordFor: (t?: string) => string }> = ({ clients, clientLeads, onSelectClient }) => (
-  <div className="max-w-4xl mx-auto">
+  <div className="w-full">
     <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400 mb-3">All clients · {clients.length}</p>
     <div className="grid sm:grid-cols-2 gap-3">
       {clients.map((c) => {
