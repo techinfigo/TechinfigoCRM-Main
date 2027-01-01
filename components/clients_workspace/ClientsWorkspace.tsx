@@ -210,17 +210,17 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
 
   const bandName = isAll ? 'All clients' : (client?.name || 'Select a client');
 
-  const menu: { id: Screen; label: string; Icon: React.ElementType; ready: boolean }[] = [
-    { id: 'dashboard', label: 'Dashboard', Icon: Home, ready: true },
-    { id: 'leads', label: 'Leads', Icon: Target, ready: true },
-    { id: 'customers', label: custWord, Icon: Users, ready: true },
-    { id: 'bookings', label: bookingWord(businessType).many, Icon: Calendar, ready: true },
-    { id: 'followups', label: 'Follow-ups', Icon: ListChecks, ready: true },
-    { id: 'team', label: 'Team', Icon: Users, ready: true },
-    { id: 'sources', label: 'Lead Sources', Icon: Phone, ready: true },
-    { id: 'reports', label: 'Reports', Icon: BarChart3, ready: true },
-    { id: 'access', label: 'Access', Icon: ShieldCheck, ready: true },
-    { id: 'settings', label: 'Settings', Icon: SettingsIcon, ready: true },
+  const menu: { id: Screen; label: string; Icon: React.ElementType; ready: boolean; group: 'Main' | 'Manage' | 'Settings' }[] = [
+    { id: 'dashboard', label: 'Dashboard', Icon: Home, ready: true, group: 'Main' },
+    { id: 'leads', label: 'Leads', Icon: Target, ready: true, group: 'Main' },
+    { id: 'customers', label: custWord, Icon: Users, ready: true, group: 'Main' },
+    { id: 'bookings', label: bookingWord(businessType).many, Icon: Calendar, ready: true, group: 'Main' },
+    { id: 'followups', label: 'Follow-ups', Icon: ListChecks, ready: true, group: 'Main' },
+    { id: 'team', label: 'Team', Icon: Users, ready: true, group: 'Manage' },
+    { id: 'sources', label: 'Lead Sources', Icon: Phone, ready: true, group: 'Manage' },
+    { id: 'reports', label: 'Reports', Icon: BarChart3, ready: true, group: 'Manage' },
+    { id: 'access', label: 'Access', Icon: ShieldCheck, ready: true, group: 'Settings' },
+    { id: 'settings', label: 'Settings', Icon: SettingsIcon, ready: true, group: 'Settings' },
   ];
 
   const card = 'rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm';
@@ -236,23 +236,44 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
   return (
     <div className="fixed inset-0 z-40 flex font-sans bg-[#f1efe6] dark:bg-[#001418] text-[#001d21] dark:text-[#faf6ed]">
       {/* Left rail */}
-      <aside className="w-[64px] md:w-[180px] shrink-0 bg-[#001d21] text-[#faf6ed] flex flex-col">
-        <div className="h-14 flex items-center gap-2 px-3 border-b border-white/10">
-          <span className="relative grid place-items-center w-6 h-6 rounded-full border-2 border-[#fcb632]"><span className="absolute top-[3px] w-[2px] h-2 bg-[#fcb632] rounded" /></span>
+      <aside className="w-[64px] md:w-[208px] shrink-0 bg-[#001d21] text-[#faf6ed] flex flex-col">
+        <div className="h-14 flex items-center gap-2 px-3 md:px-4 border-b border-white/10">
+          <span className="relative grid place-items-center w-6 h-6 rounded-full border-2 border-[#fcb632] shrink-0"><span className="absolute top-[3px] w-[2px] h-2 bg-[#fcb632] rounded" /></span>
           <span className="hidden md:block font-black text-sm tracking-tight">TECH<span className="text-[#fcb632]">INFIGO</span></span>
         </div>
-        <nav className="flex-1 py-2 overflow-y-auto">
-          {menu.map(({ id, label, Icon, ready }) => (
-            <button key={id} onClick={() => setScreen(id)} title={label}
-              className={`w-full flex items-center gap-3 px-3 md:px-4 h-11 text-sm font-semibold transition
-                ${screen === id ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#faf6ed]/80 hover:bg-white/5'}`}>
-              <Icon className="w-[18px] h-[18px] shrink-0" />
-              <span className="hidden md:block truncate">{label}{!ready && <span className="ml-1 text-[9px] opacity-60">soon</span>}</span>
-            </button>
+        {/* Client card */}
+        {!isAll && client && (
+          <button onClick={() => { setBellOpen(false); setPickOpen((v) => !v); }} className="m-2 md:m-3 flex items-center gap-2.5 rounded-xl bg-[#002a2f] border border-white/[0.07] px-2.5 py-2 text-left hover:bg-[#033239] transition">
+            <span className="w-8 h-8 md:w-[34px] md:h-[34px] rounded-[9px] bg-[#fcb632] text-[#001d21] grid place-items-center font-black text-[13px] shrink-0">{client.name.charAt(0).toUpperCase()}</span>
+            <span className="hidden md:block min-w-0 flex-1">
+              <span className="block text-[13px] font-bold leading-tight truncate text-white">{client.name}</span>
+              <span className="block text-[10.5px] text-[#faf6ed]/50 capitalize truncate">{businessType} · Agra</span>
+            </span>
+            <ChevronDown className="hidden md:block w-3.5 h-3.5 text-[#faf6ed]/40 shrink-0" />
+          </button>
+        )}
+        <nav className="flex-1 py-1.5 overflow-y-auto">
+          {(['Main', 'Manage', 'Settings'] as const).map((grp) => (
+            <div key={grp}>
+              <div className="hidden md:block text-[10px] font-bold tracking-wider uppercase text-[#faf6ed]/35 px-5 pt-3.5 pb-1.5">{grp}</div>
+              {menu.filter((x) => x.group === grp).map(({ id, label, Icon, ready }) => {
+                const counts: Partial<Record<Screen, number>> = { leads: clientLeads.length, customers: (extras?.customers || []).length, bookings: m.apptToday, followups: m.followToday };
+                const c = counts[id];
+                return (
+                  <button key={id} onClick={() => setScreen(id)} title={label}
+                    className={`relative w-full flex items-center gap-3 px-3 md:px-5 h-[38px] text-[13px] font-medium transition
+                      ${screen === id ? 'bg-[#fcb632] text-[#001d21] font-bold' : 'text-[#faf6ed]/80 hover:bg-white/5'}`}>
+                    <Icon className="w-[17px] h-[17px] shrink-0" />
+                    <span className="hidden md:block truncate flex-1">{label}{!ready && <span className="ml-1 text-[9px] opacity-60">soon</span>}</span>
+                    {typeof c === 'number' && c > 0 && <span className={`hidden md:grid place-items-center text-[11px] font-bold px-2 rounded-full ${screen === id ? 'bg-[#001d21]/15 text-[#001d21]' : 'bg-white/8 text-[#faf6ed]/60'}`}>{c}</span>}
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </nav>
-        <button onClick={onBackToAgency} className="flex items-center gap-2 px-3 md:px-4 h-12 text-xs font-bold text-[#faf6ed]/70 hover:bg-white/5 border-t border-white/10">
-          <ArrowLeft className="w-4 h-4 shrink-0" /><span className="hidden md:block">My Agency</span>
+        <button onClick={onBackToAgency} className="flex items-center gap-2 px-3 md:px-5 h-12 text-xs font-semibold text-[#faf6ed]/70 hover:bg-white/5 border-t border-white/10">
+          <ArrowLeft className="w-4 h-4 shrink-0" /><span className="hidden md:block">Back to My Agency</span>
         </button>
       </aside>
 
@@ -260,7 +281,7 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Teal band */}
         <div className="bg-[#001d21] text-[#faf6ed] px-4 md:px-6 py-3 flex items-center gap-3 rounded-b-2xl">
-          <span className="text-[11px] md:text-xs font-extrabold tracking-wide text-[#fcb632]">⬢ CLIENTS WORKSPACE</span>
+          <span className="text-[11px] md:text-xs font-extrabold tracking-wide text-[#fcb632]">⬢ CLIENT CRM</span>
           <span className="hidden lg:block text-xs text-[#faf6ed]/55 font-semibold truncate">· {bandName}{!isAll && businessType ? ` · ${businessType}` : ''}</span>
 
           {/* Search (on list screens, one client selected) */}
