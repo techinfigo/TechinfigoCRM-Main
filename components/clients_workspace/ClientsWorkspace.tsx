@@ -288,25 +288,25 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
         <nav className="flex-1 py-1.5 overflow-y-auto">
           {(['Main', 'Manage', 'Settings'] as const).map((grp) => (
             <div key={grp}>
-              <div className={`${railLbl} text-[10px] font-bold tracking-wider uppercase text-[#faf6ed]/35 px-5 pt-3.5 pb-1.5`}>{grp}</div>
+              <div className={`${railLbl} text-[10px] font-bold tracking-[0.12em] uppercase text-[#faf6ed]/35 px-4 pt-3.5 pb-1.5`}>{grp}</div>
               {menu.filter((x) => x.group === grp).map(({ id, label, Icon, ready }) => {
                 const counts: Partial<Record<Screen, number>> = { leads: clientLeads.length, customers: (extras?.customers || []).length, bookings: m.apptToday, followups: m.followToday };
                 const c = counts[id];
                 return (
                   <button key={id} onClick={() => setScreen(id)} title={label}
-                    className={`relative w-full flex items-center gap-3 px-3 ${railOpen ? 'md:px-5' : 'md:px-3 md:justify-center'} h-[38px] text-[13px] font-medium transition
-                      ${screen === id ? 'bg-[#fcb632] text-[#001d21] font-bold' : 'text-[#faf6ed]/80 hover:bg-white/5'}`}>
-                    <Icon className="w-[17px] h-[17px] shrink-0" />
-                    <span className={`${railLbl} truncate flex-1`}>{label}{!ready && <span className="ml-1 text-[9px] opacity-60">soon</span>}</span>
-                    {typeof c === 'number' && c > 0 && <span className={`${railCnt} place-items-center text-[11px] font-bold px-2 rounded-full ${screen === id ? 'bg-[#001d21]/15 text-[#001d21]' : 'bg-white/8 text-[#faf6ed]/60'}`}>{c}</span>}
+                    className={`relative w-full flex items-center gap-2.5 px-3 ${railOpen ? 'md:px-4' : 'md:px-3 md:justify-center'} h-[38px] text-[13px] transition
+                      ${screen === id ? 'bg-[#fcb632] text-[#001d21] font-semibold' : 'text-[#faf6ed]/80 font-medium hover:bg-white/5'}`}>
+                    <span className="w-5 flex items-center justify-center shrink-0"><Icon className="w-[17px] h-[17px]" /></span>
+                    <span className={`${railLbl} truncate flex-1 text-left`}>{label}{!ready && <span className="ml-1 text-[9px] opacity-60">soon</span>}</span>
+                    {typeof c === 'number' && c > 0 && <span className={`${railCnt} place-items-center min-w-[20px] h-5 text-[11px] font-bold px-1.5 rounded-full ${screen === id ? 'bg-[#001d21]/15 text-[#001d21]' : 'bg-white/8 text-[#faf6ed]/60'}`}>{c}</span>}
                   </button>
                 );
               })}
             </div>
           ))}
         </nav>
-        <button onClick={onBackToAgency} title="Back to My Agency" className={`flex items-center gap-2 px-3 ${railOpen ? 'md:px-5' : 'md:px-3 md:justify-center'} h-12 text-xs font-semibold text-[#faf6ed]/70 hover:bg-white/5 border-t border-white/10`}>
-          <ArrowLeft className="w-4 h-4 shrink-0" /><span className={railLbl}>Back to My Agency</span>
+        <button onClick={onBackToAgency} title="Back to My Agency" className={`flex items-center gap-2.5 px-3 ${railOpen ? 'md:px-4' : 'md:px-3 md:justify-center'} h-12 text-xs font-semibold text-[#faf6ed]/70 hover:bg-white/5 border-t border-white/10`}>
+          <span className="w-5 flex items-center justify-center shrink-0"><ArrowLeft className="w-4 h-4" /></span><span className={railLbl}>Back to My Agency</span>
         </button>
       </aside>
 
