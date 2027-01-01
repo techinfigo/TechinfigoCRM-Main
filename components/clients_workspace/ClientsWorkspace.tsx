@@ -267,10 +267,10 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
       `}</style>
       {/* Left rail */}
       <aside className={`w-[64px] ${railOpen ? 'md:w-[208px]' : 'md:w-[64px]'} shrink-0 bg-[#001d21] text-[#faf6ed] flex flex-col transition-[width] duration-200`}>
-        <div className="h-14 flex items-center gap-2 px-3 md:px-4 border-b border-white/10">
+        <div className="h-14 flex items-center gap-1.5 px-3 md:px-4 border-b border-white/10">
           <span className="relative grid place-items-center w-6 h-6 rounded-full border-2 border-[#fcb632] shrink-0"><span className="absolute top-[3px] w-[2px] h-2 bg-[#fcb632] rounded" /></span>
-          <span className={`${railLbl} font-black text-sm tracking-tight`}>TECH<span className="text-[#fcb632]">INFIGO</span></span>
-          <button onClick={() => setRailOpen((v) => !v)} title={railOpen ? 'Collapse menu' : 'Expand menu'} className="hidden md:grid ml-auto place-items-center w-6 h-6 rounded-md text-[#faf6ed]/50 hover:bg-white/10">
+          <span className={`${railLbl} min-w-0 flex-1 font-black text-[12.5px] tracking-tight truncate`}>TECH<span className="text-[#fcb632]">INFIGO</span></span>
+          <button onClick={() => setRailOpen((v) => !v)} title={railOpen ? 'Collapse menu' : 'Expand menu'} className="hidden md:grid shrink-0 place-items-center w-7 h-7 rounded-lg text-[#faf6ed]/55 hover:bg-white/10 hover:text-[#faf6ed]">
             <ChevronLeft className={`w-4 h-4 transition-transform ${railOpen ? '' : 'rotate-180'}`} />
           </button>
         </div>
