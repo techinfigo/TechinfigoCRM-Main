@@ -194,6 +194,22 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
     return { total: leads.length, newToday, callPending, followToday, apptToday, apptUpcoming, notVisited, monthLeadsCount: monthLeads.length, converted: converted.length, convRate, salesMonth, salesTotal, revPerLead, customersCount, sources, alerts, funnel };
   }, [clientLeads, extras, businessType]);
 
+  // Dashboard chart (last 7 months) + recent activity, from this client's leads.
+  const dash = useMemo(() => {
+    const now = new Date();
+    const months = Array.from({ length: 7 }, (_, k) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (6 - k), 1);
+      return { label: d.toLocaleDateString('en-IN', { month: 'short' }), key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, leads: 0, conv: 0 };
+    });
+    const idx: Record<string, { label: string; key: string; leads: number; conv: number }> = {};
+    months.forEach((mo) => { idx[mo.key] = mo; });
+    const isConv = (l: Lead) => l.clientStage === 'converted' || (l.status as string) === 'Converted' || (l.status as string) === 'Customer';
+    clientLeads.forEach((l) => { const mo = idx[(l.dateAdded || '').slice(0, 7)]; if (mo) { mo.leads++; if (isConv(l)) mo.conv++; } });
+    const maxV = Math.max(1, ...months.map((mo) => mo.leads));
+    const recent = [...clientLeads].sort((a, b) => (b.dateAdded || '').localeCompare(a.dateAdded || '')).slice(0, 5);
+    return { months, maxV, recent };
+  }, [clientLeads]);
+
   const [stageBusy, setStageBusy] = useState<string | null>(null);
   const changeStage = async (lead: Lead, toId: ClientStageId, extra?: { reason?: string; convert?: { amount: number; date: string; item?: string } }) => {
     if (isAll) return;
@@ -389,51 +405,74 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
                 <div className="rounded-full bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 px-4 py-2 text-[13px] font-semibold text-[#001d21] dark:text-[#faf6ed]">This month · <span className="text-[#c88a00] dark:text-[#fcb632]">{new Date().toLocaleDateString('en-IN', { month: 'long' })}</span></div>
               </div>
 
-              {/* Today's work */}
-              <SecLabel>Today&rsquo;s work</SecLabel>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-6">
+              {/* Alert strip (uncontacted leads etc.) */}
+              {m.alerts.length > 0 && (
+                <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1.5 rounded-xl bg-[#ef4444]/[0.07] border border-[#ef4444]/25 px-4 py-2.5 text-[13px] font-semibold text-[#b42121] dark:text-[#ffc9c9]">
+                  {m.alerts.map((a, i) => <span key={i} className="inline-flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] shrink-0" />{a}</span>)}
+                </div>
+              )}
+
+              {/* KPI row */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-4">
+                <BTile label="Total leads" value={m.total} Icon={Target} />
                 <BTile label="Call pending" value={m.callPending} hot={m.callPending > 0} Icon={Phone} />
-                <BTile label="Follow-ups" value={m.followToday} Icon={ListChecks} />
-                <BTile label="Appointments" value={m.apptToday} Icon={Calendar} />
-                <BTile label="Not visited" value={m.notVisited} hot={m.notVisited > 0} Icon={AlertTriangle} />
-              </div>
-
-              {/* Business this month */}
-              <SecLabel>Business this month</SecLabel>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-6">
-                <BTile label="Leads" value={m.monthLeadsCount} Icon={Target} />
                 <BTile label={custWord} value={m.converted} Icon={Check} />
-                <BTile label="Sales" value={loadingExtras ? '…' : inr(m.salesMonth)} accent Icon={BarChart3} />
-                <BTile label="Conversion" value={`${m.convRate}%`} Icon={BarChart3} />
+                <BTile label="Business this month" value={loadingExtras ? '…' : inr(m.salesMonth)} accent Icon={BarChart3} />
               </div>
 
-              {/* Main grid: funnel + sources | alerts */}
-              <div className="grid lg:grid-cols-[1fr_320px] gap-4">
+              {/* Chart + pipeline */}
+              <div className="grid lg:grid-cols-[1.6fr_1fr] gap-4 mb-4">
                 <div className={`${card} p-5`}>
-                  <SecLabel>Conversion funnel</SecLabel>
+                  <div className="flex items-center justify-between mb-5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5b7175] dark:text-slate-400">Leads vs {custWord}</span>
+                    <div className="flex gap-4 text-[11px] font-semibold text-[#5b7175] dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-[#fcb632]" />Leads</span>
+                      <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-[#9ec3ff]" />{custWord}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-end gap-3 h-[150px]">
+                    {dash.months.map((mo) => (
+                      <div key={mo.key} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                        <div className="flex gap-[3px] items-end h-full w-full justify-center">
+                          <span className="w-[10px] rounded-t-[3px] bg-[#fcb632]" style={{ height: `${Math.max(3, (mo.leads / dash.maxV) * 100)}%` }} title={`${mo.leads} leads`} />
+                          <span className="w-[10px] rounded-t-[3px] bg-[#9ec3ff]" style={{ height: `${Math.max(3, (mo.conv / dash.maxV) * 100)}%` }} title={`${mo.conv} converted`} />
+                        </div>
+                        <span className="text-[10.5px] text-[#8a8f88] dark:text-slate-500 font-semibold">{mo.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className={`${card} p-5`}>
+                  <SecLabel>Pipeline</SecLabel>
                   <BFunnel m={m} />
-                  <div className="mt-6"><SecLabel>Lead sources</SecLabel></div>
+                </div>
+              </div>
+
+              {/* Recent activity + sources */}
+              <div className="grid lg:grid-cols-[1.6fr_1fr] gap-4">
+                <div className={`${card} p-5`}>
+                  <SecLabel>Recent activity</SecLabel>
+                  {dash.recent.length === 0 ? <p className="text-sm text-[#5b7175] dark:text-slate-400">No leads yet.</p> : dash.recent.map((l, i) => {
+                    const tg = l.interestTags?.[0] ? (client.interestTagDefs || []).find((t) => t.id === l.interestTags![0])?.name : '';
+                    return (
+                      <div key={l.id} className={`flex items-start gap-3 py-2.5 ${i < dash.recent.length - 1 ? 'border-b border-black/5 dark:border-white/5' : ''}`}>
+                        <span className="w-2 h-2 rounded-full bg-[#fcb632] mt-1.5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] text-[#001d21] dark:text-[#faf6ed]"><span className="font-bold">{l.name || 'Lead'}</span> — {l.source || 'Enquiry'}{tg ? ` · ${tg}` : ''}</div>
+                          <div className="text-[11px] text-[#8a8f88] dark:text-slate-500">{niceDate(l.dateAdded)}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className={`${card} p-5`}>
+                  <SecLabel>Lead sources</SecLabel>
                   {m.sources.length === 0 ? <p className="text-sm text-[#5b7175] dark:text-slate-400">No leads yet.</p> : m.sources.map((s, i) => (
                     <div key={s.source} className={`flex items-center justify-between py-2.5 text-sm font-medium ${i < m.sources.length - 1 ? 'border-b border-black/5 dark:border-white/5' : ''}`}>
                       <span className="truncate text-[#001d21] dark:text-[#faf6ed]">{s.source}</span>
                       <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${i === 0 ? 'bg-[#fcb632] text-[#001d21]' : 'bg-black/5 dark:bg-white/10 text-[#001d21] dark:text-[#faf6ed]'}`}>{s.count}</span>
                     </div>
                   ))}
-                </div>
-
-                <div className={`${card} p-5`}>
-                  <SecLabel>Alerts</SecLabel>
-                  {m.alerts.length === 0 ? (
-                    <div className="text-sm font-semibold text-emerald-600">✓ All clear today.</div>
-                  ) : (
-                    <div className="space-y-3">
-                      {m.alerts.map((a, i) => (
-                        <div key={i} className="flex items-start gap-2.5 text-[13px] font-semibold text-[#b42121] dark:text-[#ffc9c9]">
-                          <span className="w-2 h-2 rounded-full bg-[#ef4444] mt-1.5 shrink-0" /> {a}
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </div>
 
