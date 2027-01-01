@@ -83,8 +83,14 @@ export const setSettingsSplit = (on: boolean): void => setFlag(SETTINGS_SPLIT_KE
 // so each client's form shows examples that match its business template. Only the
 // example text changes — never what a field saves. OFF by default.
 const TEMPLATE_AWARE_FIELDS_KEY = 'templateAwareFieldsV1';
-export const templateAwareFieldsEnabled = (): boolean => flagOn(TEMPLATE_AWARE_FIELDS_KEY);
-export const setTemplateAwareFields = (on: boolean): void => setFlag(TEMPLATE_AWARE_FIELDS_KEY, on);
+// ON by default now (template-aware lead tag names: Property / Service / Course /
+// Product etc.). Can still be turned off explicitly from Settings if needed.
+export const templateAwareFieldsEnabled = (): boolean => {
+  try { return localStorage.getItem(TEMPLATE_AWARE_FIELDS_KEY) !== 'off'; } catch { return true; }
+};
+export const setTemplateAwareFields = (on: boolean): void => {
+  try { if (on) localStorage.removeItem(TEMPLATE_AWARE_FIELDS_KEY); else localStorage.setItem(TEMPLATE_AWARE_FIELDS_KEY, 'off'); } catch { /* ignore */ }
+};
 
 // leadPowersV1: per-role lead powers (A1–A7), stage-based access (a role sees
 // only chosen stages), and undo/correct with a kept trail. One base feature for
