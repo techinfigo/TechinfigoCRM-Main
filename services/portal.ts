@@ -233,6 +233,9 @@ export function buildSnapshot(
         // Carry portal details (e.g. clinic appointment) so they round-trip and
         // survive even if the portal's own durable store ever misses them.
         ...(l.details && Object.keys(l.details).length ? { details: l.details } : {}),
+        // Lead tag(s) — e.g. which property/service this lead is for. Carried so the
+        // portal can show and filter by them. Label varies by business template.
+        ...(l.interestTags && l.interestTags.length ? { interestTags: l.interestTags } : {}),
         activity: (l.followUpHistory || [])
           .slice()
           .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
@@ -242,5 +245,10 @@ export function buildSnapshot(
     upiId: contact.upiId || '',
     contactName: contact.name || '',
     contactPhone: contact.phone || '',
+    // Seed list of lead tags (e.g. the client's properties / services), from the
+    // Client CRM. The client can add more of their own inside the portal.
+    interestTagDefs: (client.interestTagDefs || [])
+      .filter((t) => t.active !== false)
+      .map((t) => ({ id: t.id, name: t.name, color: t.color || '#fcb632' })),
   };
 }
