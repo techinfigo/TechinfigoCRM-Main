@@ -257,6 +257,14 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
 
   return (
     <div className="fixed inset-0 z-40 flex font-sans bg-[#f1efe6] dark:bg-[#001418] text-[#001d21] dark:text-[#faf6ed]">
+      <style>{`
+        .tf-sel{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235b7175' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:13px;padding-right:27px !important;cursor:pointer;font-weight:600;transition:border-color .15s, box-shadow .15s;}
+        .dark .tf-sel{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a3b5b7' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");}
+        .tf-sel:hover{border-color:rgba(252,182,50,.5);}
+        .tf-sel:focus{outline:none;border-color:#fcb632;box-shadow:0 0 0 3px rgba(252,182,50,.22);}
+        .tf-sel option{background:#fff;color:#001d21;font-weight:500;}
+        .dark .tf-sel option{background:#002a2f;color:#faf6ed;}
+      `}</style>
       {/* Left rail */}
       <aside className={`w-[64px] ${railOpen ? 'md:w-[208px]' : 'md:w-[64px]'} shrink-0 bg-[#001d21] text-[#faf6ed] flex flex-col transition-[width] duration-200`}>
         <div className="h-14 flex items-center gap-2 px-3 md:px-4 border-b border-white/10">
@@ -636,11 +644,11 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
           <button type="button" onClick={() => setView('table')} className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold ${view === 'table' ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#5b7175] dark:text-slate-400'}`}>Table</button>
           <button type="button" onClick={() => setView('pipeline')} className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold ${view === 'pipeline' ? 'bg-[#fcb632] text-[#001d21]' : 'text-[#5b7175] dark:text-slate-400'}`}>Pipeline</button>
         </div>
-        <select value={stageFilter} onChange={(e) => { setStageFilter(e.target.value); setPage(1); }} className="h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5">
+        <select value={stageFilter} onChange={(e) => { setStageFilter(e.target.value); setPage(1); }} className="tf-sel h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5">
           <option value="">All stages</option>
           {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
         </select>
-        <select value={sourceFilter} onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }} className="h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5 max-w-[160px]">
+        <select value={sourceFilter} onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }} className="tf-sel h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#002a2f] text-[12.5px] font-semibold text-[#001d21] dark:text-[#faf6ed] px-2.5 max-w-[160px]">
           <option value="">All sources</option>
           {sourceOptions.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
@@ -690,7 +698,7 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                   <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7]">{l.source || '—'}</td>
                   <td className="px-4 py-3">
                     {activeTags.length > 0 && onUpdateLead ? (
-                      <select value={(l.interestTags || [])[0] || ''} onChange={(e) => setLeadTag(l, e.target.value)} className="text-[11.5px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed] px-2 h-7 max-w-[130px]">
+                      <select value={(l.interestTags || [])[0] || ''} onChange={(e) => setLeadTag(l, e.target.value)} className="tf-sel text-[11.5px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed] px-2 h-7 max-w-[130px]">
                         <option value="">—</option>
                         {activeTags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                       </select>
@@ -707,7 +715,7 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                     {l.priority ? <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${PRIO[l.priority] || ''}`}>{l.priority}</span> : <span className="text-[#c7c2b6] dark:text-slate-600">—</span>}
                   </td>
                   <td className="px-4 py-3">
-                    <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="text-[11.5px] font-bold rounded-full px-2.5 h-7 border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed]">
+                    <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="tf-sel text-[11.5px] font-bold rounded-full px-2.5 h-7 border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed]">
                       {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
                     </select>
                   </td>
@@ -756,7 +764,7 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
                       {l.phone && <div className="flex items-center gap-1 mt-2">
                         <a href={`tel:${l.phone}`} className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-3.5 h-3.5" /></a>
                         <a href={`https://wa.me/91${(l.phone || '').replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noopener" className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="WhatsApp"><MessageCircle className="w-3.5 h-3.5 text-emerald-600" /></a>
-                        <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="ml-auto text-[10px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-1.5 h-7 max-w-[92px]">
+                        <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="tf-sel ml-auto text-[10px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-1.5 h-7 max-w-[92px]">
                           {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
                         </select>
                       </div>}
@@ -786,7 +794,7 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
       {/* Lost prompt */}
       {lostFor && (
         <Overlay onClose={() => setLostFor(null)} title={`Mark ${lostFor.name} as Lost`}>
-          <select value={reason} onChange={(e) => setReason(e.target.value)} className="field">
+          <select value={reason} onChange={(e) => setReason(e.target.value)} className="tf-sel field">
             {LOST_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
           <div className="flex gap-2 mt-2">
@@ -1110,7 +1118,7 @@ const LeadSourcesScreen: React.FC<{ leads: Lead[]; custWord: string; clientId?: 
           <div key={i} className="flex items-center gap-2">
             <input value={r.from} onChange={(e) => setFmRows((xs) => xs.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))} placeholder="their field, e.g. mob_no" className="flex-1 min-w-0 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#001d21] px-2.5 py-2 text-sm" />
             <span className="text-[#5b7175]">→</span>
-            <select value={r.to} onChange={(e) => setFmRows((xs) => xs.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} className="rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#001d21] px-2.5 py-2 text-sm">
+            <select value={r.to} onChange={(e) => setFmRows((xs) => xs.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} className="tf-sel rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#001d21] px-2.5 py-2 text-sm">
               <option value="">our field…</option>{FM_TARGETS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <button type="button" onClick={() => setFmRows((xs) => xs.filter((_, j) => j !== i))} className="text-[#5b7175] hover:text-rose-500 px-1" aria-label="Remove">✕</button>
