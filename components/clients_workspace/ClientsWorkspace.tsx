@@ -392,19 +392,19 @@ export const ClientsWorkspace: React.FC<Props> = ({ clients, clientLeads, select
               {/* Today's work */}
               <SecLabel>Today&rsquo;s work</SecLabel>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-6">
-                <BTile label="Call pending" value={m.callPending} hot={m.callPending > 0} />
-                <BTile label="Follow-ups" value={m.followToday} />
-                <BTile label="Appointments" value={m.apptToday} />
-                <BTile label="Not visited" value={m.notVisited} hot={m.notVisited > 0} />
+                <BTile label="Call pending" value={m.callPending} hot={m.callPending > 0} Icon={Phone} />
+                <BTile label="Follow-ups" value={m.followToday} Icon={ListChecks} />
+                <BTile label="Appointments" value={m.apptToday} Icon={Calendar} />
+                <BTile label="Not visited" value={m.notVisited} hot={m.notVisited > 0} Icon={AlertTriangle} />
               </div>
 
               {/* Business this month */}
               <SecLabel>Business this month</SecLabel>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-6">
-                <BTile label="Leads" value={m.monthLeadsCount} />
-                <BTile label={custWord} value={m.converted} />
-                <BTile label="Sales" value={loadingExtras ? '…' : inr(m.salesMonth)} />
-                <BTile label="Conversion" value={`${m.convRate}%`} />
+                <BTile label="Leads" value={m.monthLeadsCount} Icon={Target} />
+                <BTile label={custWord} value={m.converted} Icon={Check} />
+                <BTile label="Sales" value={loadingExtras ? '…' : inr(m.salesMonth)} accent Icon={BarChart3} />
+                <BTile label="Conversion" value={`${m.convRate}%`} Icon={BarChart3} />
               </div>
 
               {/* Main grid: funnel + sources | alerts */}
@@ -466,10 +466,13 @@ const SecLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 );
 
-const BTile: React.FC<{ label: string; value: React.ReactNode; hot?: boolean }> = ({ label, value, hot }) => (
-  <div className={`rounded-2xl border shadow-sm p-4 ${hot ? 'border-[#fcb632]/60 bg-[#fcb632]/[0.07] dark:bg-[#fcb632]/10' : 'border-black/5 dark:border-white/10 bg-white dark:bg-[#002a2f]'}`}>
-    <div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">{label}</div>
-    <div className="text-[30px] leading-none font-extrabold text-[#001d21] dark:text-[#faf6ed] mt-2">{value}</div>
+const BTile: React.FC<{ label: string; value: React.ReactNode; hot?: boolean; Icon?: React.ElementType; accent?: boolean }> = ({ label, value, hot, Icon, accent }) => (
+  <div className={`rounded-2xl border shadow-sm p-4 ${hot ? 'border-[#fcb632]/60 bg-[#fcb632]/[0.07] dark:bg-[#fcb632]/10' : accent ? 'border-[#fcb632]/40 bg-gradient-to-br from-[#fff7e6] to-white dark:from-[#0b3b34] dark:to-[#002a2f]' : 'border-black/5 dark:border-white/10 bg-white dark:bg-[#002a2f]'}`}>
+    <div className="flex items-center justify-between gap-2">
+      <div className="text-[12px] font-semibold text-[#5b7175] dark:text-slate-400">{label}</div>
+      {Icon && <span className={`w-7 h-7 rounded-lg grid place-items-center shrink-0 ${accent ? 'bg-[#fcb632]/25' : hot ? 'bg-[#ef4444]/12' : 'bg-[#fcb632]/12'}`}><Icon className={`w-3.5 h-3.5 ${hot ? 'text-[#dc2626]' : 'text-[#c88a00] dark:text-[#fcb632]'}`} /></span>}
+    </div>
+    <div className={`text-[30px] leading-none font-extrabold mt-2 ${hot ? 'text-[#dc2626] dark:text-[#ff9a8f]' : accent ? 'text-[#a9730f] dark:text-[#fcb632]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{value}</div>
   </div>
 );
 
