@@ -595,14 +595,11 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
 
   return (
     <div className="max-w-6xl mx-auto">
-      <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5 mb-5">
-        {cards.map((c, i) => (
-          <div key={i} className="rounded-2xl bg-white dark:bg-[#002a2f] border-t-4 border-[#fcb632] shadow-sm px-2.5 py-3 text-center">
-            <div className={`text-lg font-black ${c.danger ? 'text-[#ef4444]' : 'text-[#001d21] dark:text-[#faf6ed]'}`}>{c.b}</div>
-            <div className="text-[10px] font-bold text-[#001d21] dark:text-[#faf6ed] leading-tight mt-0.5">{c.l}</div>
-            <div className="text-[9px] text-[#5b7175] dark:text-slate-400">{c.s}</div>
-          </div>
-        ))}
+      <div className="flex items-end justify-between gap-3 flex-wrap mb-4">
+        <div>
+          <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white">Leads</h1>
+          <p className="text-[12.5px] text-[#5b7175] dark:text-slate-400 font-medium mt-0.5">{metrics.total} leads{metrics.callPending > 0 ? ` · ${metrics.callPending} need a call` : ''}</p>
+        </div>
       </div>
       {activeTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -619,62 +616,66 @@ const LeadsScreen: React.FC<{ leads: Lead[]; businessType: string; custWord: str
           )}
         </div>
       )}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
-        {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((id) => {
-          const col = shown.filter((l) => stageIdOf(l) === id);
-          return (
-            <div key={id} className="rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/5 dark:border-white/10 p-2">
-              <div className="px-1 pb-2">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#001d21] dark:text-[#faf6ed] truncate">{clientStageLabel(businessType, id)}</span>
-                  <span className="text-[10px] font-bold text-[#5b7175] dark:text-slate-400 shrink-0">{col.length}</span>
-                </div>
-                {id === 'lost' ? (
-                  <div className="mt-1 text-[9px] font-semibold text-[#5b7175] dark:text-slate-500">Not in funnel</div>
-                ) : (
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <span className="flex-1 h-1 rounded-full bg-black/10 dark:bg-white/15 overflow-hidden"><span className={`block h-full rounded-full ${id === 'converted' ? 'bg-emerald-500' : 'bg-[#fcb632]'}`} style={{ width: `${Math.max(reachedOf(id) > 0 ? 4 : 0, pctOf(id))}%` }} /></span>
-                    <span className="text-[9px] font-bold text-[#001d21] dark:text-[#faf6ed] tabular-nums shrink-0">{pctOf(id)}%</span>
-                  </div>
-                )}
-              </div>
-              <div className="space-y-2">
-                {col.map((l) => (
-                  <div key={l.id} className="rounded-xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 p-2.5">
-                    <div className="flex items-start justify-between gap-1">
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{l.name}</div>
-                        <div className="text-[10px] text-[#5b7175] dark:text-slate-400 truncate">{l.source || '—'}</div>
-                      </div>
-                      {busyId === l.id && <Loader2 className="w-3 h-3 animate-spin text-[#5b7175] shrink-0" />}
+      <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[780px] text-left">
+            <thead>
+              <tr className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#8a9ca0] dark:text-slate-500 border-b border-black/5 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02]">
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Phone</th>
+                <th className="px-4 py-3">Source</th>
+                <th className="px-4 py-3">{tagLabel.one}</th>
+                <th className="px-4 py-3">Stage</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((l) => (
+                <tr key={l.id} className="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.015] dark:hover:bg-white/[0.02]">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="w-8 h-8 rounded-lg bg-[#fcb632]/15 text-[#a9730f] dark:text-[#fcb632] grid place-items-center font-bold text-xs shrink-0">{(l.name || '?').charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0"><div className="font-semibold text-[13px] text-[#001d21] dark:text-[#faf6ed] truncate">{l.name || 'Lead'}</div><div className="text-[11px] text-[#8a9ca0] dark:text-slate-500">{niceDate(l.dateAdded)}</div></div>
                     </div>
-                    {(l.interestTags || []).length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {(l.interestTags || []).map((tid) => { const def = tagById(tid); return def ? (
-                          <span key={tid} className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ background: def.color }}>{def.name}</span>
-                        ) : null; })}
-                      </div>
-                    )}
-                    {activeTags.length > 0 && onUpdateLead && (
-                      <select value={(l.interestTags || [])[0] || ''} onChange={(e) => setLeadTag(l, e.target.value)} className="mt-1.5 w-full text-[10px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-1.5 h-7">
-                        <option value="">No {tagLabel.one.toLowerCase()}</option>
+                  </td>
+                  <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7] whitespace-nowrap">{l.phone || '—'}</td>
+                  <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7]">{l.source || '—'}</td>
+                  <td className="px-4 py-3">
+                    {activeTags.length > 0 && onUpdateLead ? (
+                      <select value={(l.interestTags || [])[0] || ''} onChange={(e) => setLeadTag(l, e.target.value)} className="text-[11.5px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed] px-2 h-7 max-w-[130px]">
+                        <option value="">—</option>
                         {activeTags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                       </select>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(l.interestTags || []).map((tid) => { const def = tagById(tid); return def ? (
+                          <span key={tid} className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#001d21] dark:text-[#faf6ed]"><span className="w-2 h-2 rounded-full" style={{ background: def.color }} />{def.name}</span>
+                        ) : null; })}
+                        {(l.interestTags || []).length === 0 && <span className="text-[#c7c2b6] dark:text-slate-600">—</span>}
+                      </div>
                     )}
-                    {l.phone && <div className="flex items-center gap-1 mt-2">
-                      <a href={`tel:${l.phone}`} className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-3.5 h-3.5" /></a>
-                      <a href={`https://wa.me/91${(l.phone || '').replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noopener" className="grid place-items-center w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10" title="WhatsApp"><MessageCircle className="w-3.5 h-3.5 text-emerald-600" /></a>
-                      <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="ml-auto text-[10px] font-semibold rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#001d21] px-1.5 h-7 max-w-[92px]">
-                        {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
-                      </select>
-                    </div>}
-                  </div>
-                ))}
-                {col.length === 0 && <p className="text-[10px] text-[#5b7175] dark:text-slate-500 px-1 py-2">—</p>}
-              </div>
-            </div>
-          );
-        })}
+                  </td>
+                  <td className="px-4 py-3">
+                    <select value={stageIdOf(l)} onChange={(e) => onPick(l, e.target.value as ClientStageId)} disabled={busyId === l.id} className="text-[11.5px] font-bold rounded-full px-2.5 h-7 border border-black/10 dark:border-white/15 bg-transparent text-[#001d21] dark:text-[#faf6ed]">
+                      {(CLIENT_STAGE_IDS as readonly ClientStageId[]).map((sid) => <option key={sid} value={sid}>{clientStageLabel(businessType, sid)}</option>)}
+                    </select>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {busyId === l.id && <Loader2 className="w-4 h-4 animate-spin text-[#8a9ca0]" />}
+                      {l.phone && <a href={`tel:${l.phone}`} className="w-8 h-8 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 grid place-items-center" title="Call"><Phone className="w-4 h-4 text-[#001d21] dark:text-[#cdd8d7]" /></a>}
+                      {l.phone && <a href={`https://wa.me/91${(l.phone || '').replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noopener" className="w-8 h-8 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 grid place-items-center" title="WhatsApp"><MessageCircle className="w-4 h-4 text-emerald-600" /></a>}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {shown.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-[#8a9ca0] dark:text-slate-500">No leads{tagFilter ? ' for this filter' : ' yet'}.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between px-4 py-3 border-t border-black/5 dark:border-white/10 text-[12px] text-[#8a9ca0] dark:text-slate-500 font-medium">
+          <span>Showing {shown.length} of {leads.length}</span>
+        </div>
       </div>
 
       {/* Convert prompt */}
@@ -718,32 +719,57 @@ const Overlay: React.FC<{ title: string; onClose: () => void; children: React.Re
 
 const CustomersScreen: React.FC<{ customers: ClientCustomer[]; custWord: string; loading: boolean }> = ({ customers, custWord, loading }) => {
   const sorted = [...customers].sort((a, b) => (b.total || 0) - (a.total || 0));
+  const totalVal = sorted.reduce((t, c) => t + (c.total || 0), 0);
+  const avg = sorted.length ? Math.round(totalVal / sorted.length) : 0;
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="flex items-center justify-between mb-3">
-        <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5b7175] dark:text-slate-400">{custWord} · {sorted.length}</p>
+    <div className="max-w-5xl mx-auto">
+      <div className="flex items-end justify-between gap-3 flex-wrap mb-4">
+        <div>
+          <h1 className="text-[20px] font-extrabold tracking-tight text-[#001d21] dark:text-white">{custWord}</h1>
+          <p className="text-[12.5px] text-[#5b7175] dark:text-slate-400 font-medium mt-0.5">{sorted.length} total</p>
+        </div>
         {loading && <Loader2 className="w-4 h-4 animate-spin text-[#5b7175]" />}
       </div>
       {sorted.length === 0 ? (
         <EmptyState title={`No ${custWord.toLowerCase()} yet`} sub={`When a lead is marked converted (with an amount), it shows here as a ${custWord.replace(/s$/, '').toLowerCase()}.`} />
       ) : (
-        <div className="grid sm:grid-cols-2 gap-3">
-          {sorted.map((c) => (
-            <div key={c.id} className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-black text-[#001d21] dark:text-[#faf6ed] truncate">{c.name}</div>
-                  <div className="text-[11px] text-[#5b7175] dark:text-slate-400">{c.phone || '—'}</div>
-                </div>
-                {c.repeat && <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#fcb632] text-[#001d21]">Repeat</span>}
-              </div>
-              <div className="flex items-center justify-between mt-3">
-                <span className="text-lg font-black text-[#001d21] dark:text-[#faf6ed]">{inr(c.total)}</span>
-                <span className="text-[11px] text-[#5b7175] dark:text-slate-400">{(c.purchases || []).length} visit{(c.purchases || []).length === 1 ? '' : 's'}</span>
-              </div>
+        <>
+          <div className="grid grid-cols-3 gap-3.5 mb-4">
+            <BTile label={`Total ${custWord.toLowerCase()}`} value={sorted.length} Icon={Users} />
+            <BTile label="Business value" value={inr(totalVal)} accent Icon={BarChart3} />
+            <BTile label="Avg. ticket" value={inr(avg)} Icon={Check} />
+          </div>
+          <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left">
+                <thead>
+                  <tr className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#8a9ca0] dark:text-slate-500 border-b border-black/5 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02]">
+                    <th className="px-4 py-3">{custWord.replace(/s$/, '')}</th>
+                    <th className="px-4 py-3">Phone</th>
+                    <th className="px-4 py-3">Visits</th>
+                    <th className="px-4 py-3 text-right">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((c) => (
+                    <tr key={c.id} className="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.015] dark:hover:bg-white/[0.02]">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="w-8 h-8 rounded-lg bg-[#fcb632]/15 text-[#a9730f] dark:text-[#fcb632] grid place-items-center font-bold text-xs shrink-0">{(c.name || '?').charAt(0).toUpperCase()}</span>
+                          <div className="min-w-0 flex items-center gap-2"><span className="font-semibold text-[13px] text-[#001d21] dark:text-[#faf6ed] truncate">{c.name}</span>{c.repeat && <span className="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#fcb632] text-[#001d21]">Repeat</span>}</div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7] whitespace-nowrap">{c.phone || '—'}</td>
+                      <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7]">{(c.purchases || []).length}</td>
+                      <td className="px-4 py-3 text-right font-extrabold text-[#a9730f] dark:text-[#fcb632] whitespace-nowrap">{inr(c.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
-        </div>
+            <div className="flex items-center justify-between px-4 py-3 border-t border-black/5 dark:border-white/10 text-[12px] text-[#8a9ca0] dark:text-slate-500 font-medium"><span>Showing {sorted.length} {custWord.toLowerCase()}</span></div>
+          </div>
+        </>
       )}
     </div>
   );
@@ -893,26 +919,42 @@ const TeamScreen: React.FC<{ members: { name: string; phone: string; role: strin
       <EmptyState title="No team members yet" sub={`${clientName}'s staff who log in to the portal will show here. They are added inside the client's portal under Team.`} />
     ) : (
       <>
-        <div className="grid sm:grid-cols-2 gap-3">
-          {members.map((mem, i) => {
-            const wa = (mem.phone || '').replace(/\D/g, '').slice(-10);
-            return (
-              <div key={i} className="flex items-center gap-3 rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm p-4">
-                <div className="grid place-items-center w-11 h-11 rounded-full bg-[#001d21] text-[#faf6ed] font-black shrink-0">{(mem.name || '?').slice(0, 1).toUpperCase()}</div>
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold text-[#001d21] dark:text-[#faf6ed] truncate">{mem.name || 'Unnamed'}</div>
-                  <div className="text-[11px] text-[#5b7175] dark:text-slate-400 truncate">{mem.phone || '—'}</div>
-                  <span className={`inline-block mt-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${roleColor(mem.role)}`}>{mem.role || 'Staff'}</span>
-                </div>
-                {mem.phone && (
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <a href={`tel:${mem.phone}`} className="grid place-items-center w-8 h-8 rounded-lg bg-black/5 dark:bg-white/10" title="Call"><Phone className="w-4 h-4" /></a>
-                    <a href={`https://wa.me/91${wa}`} target="_blank" rel="noopener" className="grid place-items-center w-8 h-8 rounded-lg bg-[#25D366]/15" title="WhatsApp"><MessageCircle className="w-4 h-4 text-emerald-600" /></a>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        <div className="rounded-2xl bg-white dark:bg-[#002a2f] border border-black/5 dark:border-white/10 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left">
+              <thead>
+                <tr className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#8a9ca0] dark:text-slate-500 border-b border-black/5 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02]">
+                  <th className="px-4 py-3">Member</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3 text-right">Contact</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((mem, i) => {
+                  const wa = (mem.phone || '').replace(/\D/g, '').slice(-10);
+                  return (
+                    <tr key={i} className="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.015] dark:hover:bg-white/[0.02]">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#001d21] text-[#faf6ed] font-bold text-xs shrink-0">{(mem.name || '?').slice(0, 1).toUpperCase()}</span>
+                          <span className="font-semibold text-[13px] text-[#001d21] dark:text-[#faf6ed] truncate">{mem.name || 'Unnamed'}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-[13px] text-[#333] dark:text-[#cdd8d7] whitespace-nowrap">{mem.phone || '—'}</td>
+                      <td className="px-4 py-3"><span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${roleColor(mem.role)}`}>{mem.role || 'Staff'}</span></td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {mem.phone && <a href={`tel:${mem.phone}`} className="w-8 h-8 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 grid place-items-center" title="Call"><Phone className="w-4 h-4 text-[#001d21] dark:text-[#cdd8d7]" /></a>}
+                          {mem.phone && <a href={`https://wa.me/91${wa}`} target="_blank" rel="noopener" className="w-8 h-8 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 grid place-items-center" title="WhatsApp"><MessageCircle className="w-4 h-4 text-emerald-600" /></a>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
         <p className="text-[11px] text-[#5b7175] dark:text-slate-500 text-center pt-4">Team is managed inside the client&rsquo;s portal. This is a read-only view.</p>
       </>
